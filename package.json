@@ -1,0 +1,11 @@
+{
+  "name": "ut",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ut.designtree.co.kr",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "NO_CACHE=1 node --watch-path=server server/index.js"
+  },
+  "engines": { "node": ">=24" }
+}
