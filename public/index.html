@@ -4,11 +4,704 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <!--ut:head-->
+  <title>사용성 테스트</title>
+  <style>
+    /* 색은 디자인 트리(designtree.co.kr) 사이트의 값과 같게 맞춘다. */
+    :root {
+      --bg: #F4F5F7; --card: #FFFFFF; --ink: #111827; --sub: #6B7280; --line: #E5E7EB;
+      --accent: #1E293B; --accent-ink: #FFFFFF; --soft: #F3F4F6; --warn: #DC2626;
+      --brand: #0B0F89; --focus: #6366F1;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0; background: var(--bg); color: var(--ink);
+      font: 16px/1.65 Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      word-break: keep-all; overflow-wrap: anywhere;
+    }
+    main { max-width: 560px; margin: 0 auto; padding: 20px 20px 48px; }
+    h1 { font-size: 28px; line-height: 1.3; margin: 0; letter-spacing: -0.02em; }
+    h2 { font-size: 18px; margin: 0; letter-spacing: -0.01em; }
+    p { margin: 0; }
+    .sub { color: var(--sub); font-size: 15px; }
+    .pre { white-space: pre-wrap; }
+    .top { min-height: 44px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .home-top { margin-bottom: 28px; }
+    .trail { min-height: 32px; display: flex; align-items: center; margin-bottom: 28px; font-size: 14px; color: var(--sub); }
+    /* '이전'은 페이지 맨 끝에 텍스트 링크로만 (버튼 테두리 없이) 왼쪽 정렬 */
+    .backrow { margin-top: 24px; display: flex; align-items: center; justify-content: space-between; }
+    .backrow .home { padding-right: 0; }
+    .back { display: inline-flex; align-items: center; min-height: 44px; padding: 4px 4px 4px 0; color: var(--sub); font-weight: 500; text-decoration: none; }
+    .back:focus-visible, .trail ol a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    .trail ol { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; list-style: none; margin: 0; padding: 0; }
+    .trail li + li::before { content: "›"; margin: 0 8px; color: var(--line-strong, #D1D5DB); }
+    .trail ol a { color: inherit; text-decoration: none; }
+    .trail li[aria-current] { color: var(--ink); font-weight: 600; }
+    .top nav { display: flex; margin-right: -10px; }
+    .logo { font-weight: 700; font-size: 24px; letter-spacing: -0.03em; line-height: 1; color: var(--brand); text-decoration: none; padding: 10px 10px 10px 0; }
+    .head { margin-bottom: 32px; }
+    .head h1 + p { margin-top: 10px; }
+    .eyebrow { font-size: 13px; font-weight: 700; color: var(--sub); letter-spacing: 0.04em; margin-bottom: 6px; }
+    .stack > * + * { margin-top: 12px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px 20px; }
+    .section { margin-top: 36px; }
+
+    .btn {
+      display: flex; align-items: center; justify-content: center; width: 100%; min-height: 54px; padding: 10px 18px;
+      border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+      font: inherit; font-weight: 600; text-decoration: none; text-align: center; cursor: pointer;
+    }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+    .btn.link { width: auto; min-height: 44px; border: 0; background: none; color: var(--sub); font-weight: 500; font-size: 15px; padding: 0 10px; }
+    .btn:disabled { opacity: 0.5; cursor: default; }
+    .btn:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, .logo:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    .choice { justify-content: space-between; text-align: left; min-height: 64px; }
+    .choice::after { content: "›"; color: var(--sub); font-size: 22px; line-height: 1; margin-left: 12px; }
+    .choice.primary::after { color: var(--accent-ink); }
+    .choice.role { min-height: 84px; gap: 16px; }
+    .choice.role > span:not(.icon) { flex: 1; }
+    .icon { flex: none; width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center; background: var(--soft); color: var(--accent); }
+    .icon svg { width: 38px; height: 38px; }
+    .primary .icon { background: rgba(255, 255, 255, 0.16); color: var(--accent-ink); }
+
+    .field + .field { margin-top: 26px; }
+    label { display: block; font-weight: 700; }
+    .hint { display: block; font-weight: 400; color: var(--sub); font-size: 15px; margin-top: 4px; }
+    .opt { font-weight: 400; color: var(--sub); font-size: 14px; margin-left: 6px; }
+    input, textarea {
+      width: 100%; margin-top: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 12px;
+      background: var(--card); color: var(--ink); font: inherit; font-size: 16px; /* 16px: iOS 확대 방지 */
+    }
+    textarea { min-height: 132px; resize: vertical; display: block; }
+    textarea.short { min-height: 84px; }
+    input:disabled { background: var(--soft); color: var(--sub); }
+    .actions { margin-top: 32px; }
+    .msg { color: var(--warn); font-size: 15px; margin-top: 12px; min-height: 1px; }
+
+    .tasks { margin: 16px 0 0; padding: 0; list-style: none; }
+    .tasks li { padding: 12px 0; border-top: 1px solid var(--line); }
+    .tasks li:last-child { padding-bottom: 0; }
+    .tasks b { display: block; font-size: 13px; color: var(--sub); }
+    /* 앱 소개 + Task 박스는 블랙 배경 + 흰 글자 */
+    .card.dark { background: var(--accent); border-color: var(--accent); color: #fff; } /* 블루가 살짝 섞인 진한 회색 */
+    .card.dark .tasks li { border-top-color: rgba(255, 255, 255, 0.16); }
+    .card.dark .tasks b { color: rgba(255, 255, 255, 0.6); }
+    /* 참여자 질문지 설명 텍스트는 진하게 */
+    .qdesc { display: block; font-weight: 400; color: #374151; font-size: 15px; margin-top: 4px; }
+
+    .code { font: 700 30px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: 0.1em; color: var(--accent); margin: 8px 0 14px; }
+    .pair { display: flex; flex-wrap: wrap; gap: 4px 48px; }
+    .btn.danger { color: var(--warn); }
+    .btn.kakao { background: #FEE500; border-color: #FEE500; color: #191919; }
+    .btn.link.danger { width: auto; color: var(--warn); }
+    .adminrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px; }
+    .adminrow-main { display: flex; flex-direction: column; gap: 2px; flex: 1; color: inherit; text-decoration: none; }
+    .adminrow-main b { font-weight: 700; }
+    select.select { width: 100%; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; font-size: 16px; }
+    h3 { font-size: 16px; margin: 0 0 4px; }
+    .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-bottom: 16px; }
+    .seg button { border: 0; background: none; color: var(--sub); font: inherit; font-size: 15px; min-height: 42px; padding: 0 18px; cursor: pointer; }
+    .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+    .qcard + .qcard { margin-top: 12px; }
+    .qcard .n { margin: 12px 0 2px; font-weight: 600; color: var(--ink); }
+    .qcard .answer:last-child { padding-bottom: 0; }
+    .who { display: block; font-size: 13px; font-weight: 700; color: var(--sub); margin-bottom: 2px; }
+    .foot { margin-top: 56px; display: flex; justify-content: center; }
+    .count { font-size: 40px; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; }
+    details { border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+    details + details { margin-top: 10px; }
+    summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 56px; padding: 0 18px; cursor: pointer; font-weight: 700; list-style: none; border-radius: 14px; }
+    summary::-webkit-details-marker { display: none; }
+    summary .sub { font-weight: 400; font-size: 14px; }
+    .answers { padding: 0 18px 6px; }
+    .answer { padding: 14px 0; border-top: 1px solid var(--line); }
+    .answer b { display: block; font-size: 13px; color: var(--sub); margin-bottom: 2px; }
+    .center { text-align: center; padding: 40px 0 8px; }
+  </style>
 </head>
 <body>
-  <!-- 화면은 js/main.js 가 주소를 읽어 그린다. 제목·스타일·스크립트 주소는 서버(server/static.js)가 위 자리에 넣는다. -->
-  <main id="root"></main>
-  <noscript><p style="padding:20px">이 페이지는 자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+<main id="root"></main>
+<script>
+'use strict';
+
+// 기본 질문지(클래스에 저장된 질문이 없을 때의 대비). 실제로는 클래스마다 서버가 내려주는 질문을 쓴다.
+const DEFAULT_QUESTIONS = [
+  { tag: '기획 & 컨셉', text: 'AI가 스스로 하는 일과 사용자가 개입할 수 있는 부분이 균형을 이루는지, 어떤 새로운 경험을 제안하는지 기획과 디자인 컨셉에서 잘 드러나는지 평가해주세요.' },
+  { tag: '시각화', text: 'UI·UX 및 GUI 디자인 전반(인터페이스, 인터랙션, 색상·폰트·브랜딩 컬러 등 그래픽 요소)에 대해 자유롭게 의견을 작성해주세요.' },
+  { tag: '사용성', text: '앱Task를 수행하는 과정에서 사용자 흐름(UX Flow)이 직관적으로 느껴졌는지, 혹은 이해하기 어렵거나 불편했던 점이 있었다면 자유롭게 작성해주세요.' },
+  { tag: '창의력', text: '이 기획&디자인에 대한 창의성 및 독창성 , 그리고 활용성에 대해 개인적인 생각을 자유롭게 적어주세요.' },
+];
+const root = document.getElementById('root');
+let pollTimer = null;
+
+// ── 작은 도구 ─────────────────────────────────────────────────────────────
+// 학생이 입력한 내용은 전부 텍스트 노드로만 넣는다(innerHTML 미사용).
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'class') el.className = v;
+    else if (k === 'value') el.value = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) el.append(kid);
+  return el;
+}
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} },
+};
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+const teamLabel = (t) => `${String(t.teamNo).padStart(2, '0')}팀 · ${t.appName}`;
+const when = (iso) => new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+async function api(method, url, body) {
+  let res;
+  try {
+    res = await fetch(url, {
+      method, cache: 'no-store',
+      headers: body ? { 'Content-Type': 'application/json' } : {},
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch { throw new Error('서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해주세요.'); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error || '요청을 처리하지 못했어요. 다시 시도해주세요.'), { status: res.status });
+  return data;
+}
+
+// 홈의 역할 버튼 아이콘(24×24 선 아이콘). 참여자 = 사람 + 체크 클립보드, 진행자 = 사람 + 말풍선.
+const PERSON = ['M10 2.5a4 4 0 1 0 0 8a4 4 0 1 0 0-8z', 'M2.5 20.5a7.5 7.5 0 0 1 10.6-6.8', 'M2.5 20.5h9'];
+const ICONS = {
+  join: [...PERSON, 'M15.5 15h5a1.5 1.5 0 0 1 1.5 1.5v4.5a1.5 1.5 0 0 1-1.5 1.5h-5a1.5 1.5 0 0 1-1.5-1.5v-4.5a1.5 1.5 0 0 1 1.5-1.5z',
+    'M16.5 15v-.6a.9.9 0 0 1 .9-.9h1.2a.9.9 0 0 1 .9.9v.6', 'M16.2 19l1.3 1.3 2.4-2.6'],
+  host: [...PERSON, 'M15.5 14.5h5.5a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1-1.5 1.5h-3.3l-2.2 2v-2a1.5 1.5 0 0 1-1.5-1.5v-3a1.5 1.5 0 0 1 1.5-1.5z'],
+};
+function icon(name) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) svg.setAttribute(k, v);
+  for (const d of ICONS[name]) { const path = document.createElementNS(NS, 'path'); path.setAttribute('d', d); svg.append(path); }
+  return h('span', { class: 'icon', 'aria-hidden': 'true' }, svg);
+}
+
+// ── 공통 조각 ─────────────────────────────────────────────────────────────
+const go = (hash) => { location.hash = hash; };
+// 모든 화면 왼쪽 위에 트리 로고(디자인 트리 사이트와 같은 워드마크). 홈 밖에서는 오른쪽에 '홈으로'.
+const logo = () => h('a', { class: 'logo', href: '#/', 'aria-label': 'Usability Test 홈으로' }, 'Usability Test');
+const pad2 = (n) => `${String(n).padStart(2, '0')}팀`;
+// 위쪽 막대 + 현재 위치(위). '이전'은 페이지 맨 끝(마지막 버튼 아래)에 텍스트로만 붙는다 → show() 가 처리.
+// crumbs 는 홈 다음부터의 경로([이름, 주소?])이고 마지막이 지금 화면이다.
+// '이전'은 경로에서 주소가 있는 가장 가까운 앞 단계로 간다(없으면 홈).
+let pendingBack = null; // 이번 화면의 '이전' 목적지(홈처럼 topBar 가 없는 화면은 null)
+function topBar(crumbs = [], ...extra) {
+  const path = [['홈', '#/'], ...crumbs];
+  pendingBack = path.slice(0, -1).reverse().find(([, href]) => href)?.[1] || '#/';
+  return [
+    h('header', { class: 'top' }, logo(), h('nav', {}, extra)),
+    h('nav', { class: 'trail', 'aria-label': '현재 위치' },
+      h('ol', {}, path.map(([label, href], i) => h('li', i === path.length - 1 ? { 'aria-current': 'page' } : {},
+        href && i < path.length - 1 ? h('a', { href }, label) : label)))),
+  ];
+}
+const head = (eyebrow, title, desc) => h('header', { class: 'head' },
+  eyebrow && h('div', { class: 'eyebrow' }, eyebrow), h('h1', {}, title), desc && h('p', { class: 'sub' }, desc));
+
+function teamInfo(team) {
+  return h('section', { class: 'card dark' },
+    h('p', { class: 'pre' }, team.intro),
+    h('ul', { class: 'tasks' }, team.tasks.map((t, i) => h('li', {}, h('b', {}, `Task ${i + 1}`), h('span', { class: 'pre' }, t)))));
+}
+
+// 제출 버튼: 처리 중에는 비활성화, 실패하면 입력을 그대로 둔 채 메시지만 보여준다.
+function submitter(label, busyLabel, run) {
+  const msg = h('p', { class: 'msg', role: 'alert' });
+  const btn = h('button', { class: 'btn primary', type: 'submit' }, label);
+  const onsubmit = async (e) => {
+    e.preventDefault();
+    if (btn.disabled) return;
+    btn.disabled = true; btn.textContent = busyLabel; msg.textContent = '';
+    try { await run(); }
+    catch (err) { msg.textContent = err.message; btn.disabled = false; btn.textContent = label; }
+  };
+  return { onsubmit, block: h('div', { class: 'actions' }, btn, msg) };
+}
+
+// ── 공통: 클래스 주소 도우미 ────────────────────────────────────────────────
+const chash = (cid, s = '') => `#/c/${cid}${s}`;
+const capi = (cid, s = '') => `/api/classes/${cid}${s}`;
+const classCrumb = (cls) => [cls.name, chash(cls.id)];
+const getClass = async (cid) => (await api('GET', capi(cid))).class;
+
+// ── 1. 클래스 선택(첫 화면) ────────────────────────────────────────────────
+async function viewClassSelect() {
+  const { classes } = await api('GET', '/api/classes');
+  return [
+    h('header', { class: 'top home-top' }, logo()),
+    h('div', { style: 'height:20px' }),
+    head(null, '클래스 선택', '본인의 클래스를 선택해 주세요'),
+    classes.length
+      ? h('div', { class: 'stack' }, classes.map((c) => h('a', { class: 'btn choice', href: chash(c.id) }, c.name)))
+      : h('p', { class: 'sub' }, '아직 등록된 클래스가 없어요. 관리자가 클래스를 추가하면 여기에 표시돼요.'),
+  ];
+}
+
+// ── 2. 클래스 홈(역할 선택) ────────────────────────────────────────────────
+async function viewClassHome(cid) {
+  const cls = await getClass(cid);
+  return [
+    topBar([[cls.name]]),
+    head(null, '사용성 테스트', ['사용성 테스트를 통해 앱을 사용할 때 불편한 점과 개선할 부분을 찾을 수 있어요.', h('br'), '앱을 직접 사용해 보고, Task를 수행하면서 쉬웠던 점과 불편했던 점을 남겨주세요.']),
+    h('div', { class: 'stack' },
+      h('a', { class: 'btn choice role', href: chash(cid, '/host') }, icon('host'), h('span', {}, 'UT 진행자', h('span', { class: 'hint' }, '우리 팀 앱을 등록하고 답변을 확인해요'))),
+      h('a', { class: 'btn choice role', href: chash(cid, '/join') }, icon('join'), h('span', {}, 'UT 참여자', h('span', { class: 'hint' }, '다른 팀의 앱을 평가해요')))),
+  ];
+}
+
+// ── 3. UT 진행자 ──────────────────────────────────────────────────────────
+// 등록/수정 공용 폼. team 이 있으면 수정 모드. onSave(values) 로 저장 동작을 받는다.
+function teamForm(team, onSave) {
+  const f = {
+    appName: h('input', { id: 'appName', maxlength: 40, required: true, value: team?.appName ?? '' }),
+    intro: h('textarea', { id: 'intro', maxlength: 600, required: true, value: team?.intro ?? '' }),
+    task1: h('textarea', { id: 'task1', class: 'short', maxlength: 300, required: true, value: team?.tasks[0] ?? '' }),
+    task2: h('textarea', { id: 'task2', class: 'short', maxlength: 300, required: true, value: team?.tasks[1] ?? '' }),
+    task3: h('textarea', { id: 'task3', class: 'short', maxlength: 300, value: team?.tasks[2] ?? '' }),
+  };
+  const values = () => ({ appName: f.appName.value, intro: f.intro.value, task1: f.task1.value, task2: f.task2.value, task3: f.task3.value });
+  const s = submitter(team ? '수정 내용 저장하기' : '등록하기', team ? '저장하는 중…' : '등록하는 중…', () => onSave(values()));
+  const field = (id, label, hint, optional) => h('div', { class: 'field' },
+    h('label', { for: id }, label, optional && h('span', { class: 'opt' }, '선택'), hint && h('span', { class: 'hint' }, hint)), f[id]);
+  return h('form', { onsubmit: s.onsubmit },
+    field('appName', '앱 이름'),
+    field('intro', '앱 소개', '어떤 앱인지 2~3문장으로 소개해주세요.'),
+    field('task1', 'Task 1', '참여자가 앱에서 해볼 일을 적어주세요.'),
+    field('task2', 'Task 2'),
+    field('task3', 'Task 3', null, true),
+    s.block);
+}
+
+async function viewHost(cid) {
+  const cls = await getClass(cid);
+  return [
+    topBar([classCrumb(cls), ['UT 진행자']]),
+    head(null, '우리 팀 앱을 준비해요', '앱을 등록하면 참여자 화면의 팀 목록에 바로 표시돼요. 참여자가 남긴 답변은 바로 볼 수 있어요.'),
+    h('div', { class: 'stack' },
+      h('a', { class: 'btn choice', href: chash(cid, '/host/new') }, '우리 팀 앱 등록하기'),
+      h('a', { class: 'btn choice', href: chash(cid, '/host/results') }, '답변 보기')),
+  ];
+}
+
+async function viewHostNew(cid) {
+  const cls = await getClass(cid);
+  return [
+    topBar([classCrumb(cls), ['UT 진행자', chash(cid, '/host')], ['앱 등록']]),
+    head(null, '우리 팀 앱 등록하기', '참여자가 평가 전에 읽을 내용이에요. 팀 번호는 등록한 순서대로 자동으로 정해져요.'),
+    teamForm(null, async (v) => { const d = await api('POST', capi(cid, '/teams'), v); show(viewRegistered(cid, cls, d.team)); }),
+  ];
+}
+
+function viewRegistered(cid, cls, team) {
+  return [
+    topBar([classCrumb(cls), ['UT 진행자', chash(cid, '/host')], ['등록 완료']]),
+    head(null, '앱이 등록됐어요', `${team.appName} — 참여자 화면의 팀 목록에 표시되고 있어요.`),
+    h('section', { class: 'card' },
+      h('h2', {}, '우리 팀 번호'),
+      h('p', { class: 'code' }, pad2(team.teamNo)),
+      h('p', { class: 'sub' }, '앱 소개나 Task를 고쳐야 하면 관리자에게 알려주세요.')),
+    h('div', { class: 'stack section' },
+      h('a', { class: 'btn primary', href: chash(cid, `/host/results/${team.teamNo}`) }, '우리 팀 답변 보기'),
+      h('a', { class: 'btn', href: chash(cid) }, '클래스 홈으로')),
+  ];
+}
+
+// 팀 목록: 팀마다 지금까지 몇 명이 답변했는지 함께 보여준다. base 는 클래스별 주소.
+const teamRows = (teams, base) => teams.length
+  ? h('div', { class: 'stack' }, teams.map((t) => h('a', { class: 'btn choice', href: `${base}/${t.teamNo}` },
+      h('span', {}, teamLabel(t), h('span', { class: 'hint' }, `응답 ${t.count}명`)))))
+  : h('p', { class: 'sub' }, '아직 등록된 팀이 없어요.');
+
+async function viewHostResults(cid) {
+  const { class: cls, teams } = await api('GET', capi(cid, '/teams'));
+  return [
+    topBar([classCrumb(cls), ['UT 진행자', chash(cid, '/host')], ['답변 보기']]),
+    head(null, '답변을 볼 팀을 선택해주세요.'),
+    teamRows(teams, chash(cid, '/host/results')),
+  ];
+}
+
+// 응답 화면(구글 설문지의 '응답' 탭처럼): 응답 수 + 질문별/개별 보기. 10초마다 새 답변을 불러온다.
+let resultMode = 'question';
+function resultsBlock(url, data) {
+  const who = (r) => h('span', { class: 'who' }, `User ${r.user}`);
+  const body = (d, open) => {
+    const QS = (d.class && d.class.questions) || data.class.questions || DEFAULT_QUESTIONS;
+    if (!d.count) return h('p', { class: 'sub', style: 'padding:20px 0' }, '아직 제출된 답변이 없어요. 새 답변이 들어오면 자동으로 표시돼요.');
+    if (resultMode === 'question') {
+      return QS.map((q, i) => h('article', { class: 'card qcard' },
+        h('h3', {}, `[${q.tag}]`), h('p', { class: 'sub' }, q.text), h('p', { class: 'sub n' }, `응답 ${d.count}개`),
+        d.responses.map((r) => h('div', { class: 'answer' }, who(r), h('p', { class: 'pre' }, r.answers[i])))));
+    }
+    return d.responses.map((r) => h('details', { 'data-user': r.user, open: open.has(String(r.user)) },
+      h('summary', {}, h('span', {}, `User ${r.user}`), h('span', { class: 'sub' }, when(r.createdAt))),
+      h('div', { class: 'answers' }, QS.map((q, i) =>
+        h('div', { class: 'answer' }, h('b', {}, `[${q.tag}]`), h('p', { class: 'pre' }, r.answers[i]))))));
+  };
+  const count = h('p', { class: 'count' });
+  const list = h('div', {});
+  const tabs = [['question', '질문별'], ['user', '개별']].map(([key, label]) =>
+    h('button', { type: 'button', onclick: () => { resultMode = key; paint(data); } }, label));
+  function paint(d) {
+    data = d;
+    const open = new Set([...list.querySelectorAll('details[open]')].map((el) => el.dataset.user));
+    count.textContent = `응답 ${d.count}명`;
+    tabs.forEach((t, i) => t.setAttribute('aria-pressed', String((i === 0) === (resultMode === 'question'))));
+    list.replaceChildren(...[body(d, open)].flat());
+  }
+  paint(data);
+  const timer = pollTimer = setInterval(async () => {
+    if (!list.isConnected) return clearInterval(timer);
+    if (document.hidden) return;
+    try { paint(await api('GET', url)); } catch {}
+  }, 10000);
+  return [
+    h('section', { class: 'card' }, count, h('p', { class: 'sub' }, '지금까지 답변한 참여자 수예요. 새 답변은 자동으로 추가돼요.')),
+    h('section', { class: 'section' },
+      h('div', { class: 'seg', role: 'group', 'aria-label': '보기 방식' }, tabs), list),
+  ];
+}
+
+async function viewHostTeam(cid, no) {
+  const url = capi(cid, `/teams/${no}/responses`);
+  const data = await api('GET', url);
+  return [
+    topBar([classCrumb(data.class), ['UT 진행자', chash(cid, '/host')], ['답변 보기', chash(cid, '/host/results')], [pad2(no)]]),
+    head(null, teamLabel(data.team)),
+    resultsBlock(url, data),
+    h('div', { class: 'section' },
+      pdfButton('이 팀 평가 PDF 다운로드', async () => {
+        const d = await api('GET', url);
+        return { title: `${teamLabel(d.team)} 평가 결과`, teams: [{ ...d.team, count: d.count, responses: d.responses }], questions: d.class.questions };
+      })),
+  ];
+}
+
+// ── 4. 관리자 모드 (UT 자체 카카오 로그인, 디자인 트리와 독립적인 세션) ──
+const ADMIN_ERRORS = {
+  notadmin: '이 카카오 계정은 관리자로 등록되어 있지 않아요.',
+  config: '카카오 로그인이 아직 설정되지 않았어요. 관리자에게 문의해주세요.',
+  state: '로그인 요청이 만료됐어요. 다시 시도해주세요.',
+  denied: '카카오 로그인이 취소됐어요.',
+  token: '카카오 인증에 실패했어요. 다시 시도해주세요.',
+  network: '카카오 서버에 연결하지 못했어요. 잠시 뒤 다시 시도해주세요.',
+};
+function viewAdminLogin(notice) {
+  return [
+    topBar([['관리자']]),
+    head(null, '관리자 로그인', '디자인 트리 관리자 계정의 카카오로 로그인해주세요. 디자인 트리 로그인과는 별개로, 이 페이지에서 따로 로그인해요.'),
+    notice && h('p', { class: 'msg', role: 'alert', style: 'margin:-12px 0 20px' }, notice),
+    h('div', { class: 'stack' }, h('a', { class: 'btn kakao', href: '/auth/kakao/login' }, '카카오로 로그인')),
+  ];
+}
+
+// 관리자 화면 공통: UT 관리자 세션이 아니면 로그인 화면을 대신 보여준다.
+async function adminOnly(build) {
+  const me = await api('GET', '/api/admin/me');
+  if (!me.admin) {
+    // 카카오 콜백이 /#/admin?e=코드 로 돌아오면 그 사유를 보여준다.
+    const m = location.hash.match(/[?&]e=([a-z]+)/);
+    return viewAdminLogin(m && (ADMIN_ERRORS[m[1]] || '로그인하지 못했어요. 다시 시도해주세요.'));
+  }
+  try { return await build(me); }
+  catch (err) { if (err.status === 401) return viewAdminLogin(); throw err; }
+}
+const logoutLink = () => h('button', { class: 'btn link', type: 'button', onclick: async () => { try { await api('POST', '/api/admin/logout', {}); } catch {} go('#/'); } }, '로그아웃');
+
+// ── PDF 내보내기 ───────────────────────────────────────────────────────────
+// 외부 라이브러리 없이, 보기 좋게 정리한 문서를 새 창으로 띄우고 브라우저 인쇄(= PDF로 저장)를 부른다.
+const REPORT_CSS = `
+  * { box-sizing: border-box; }
+  body { font-family: "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; color: #111; margin: 0; padding: 32px; line-height: 1.6; word-break: keep-all; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .meta { color: #666; font-size: 13px; margin: 0 0 28px; }
+  .team { margin-bottom: 28px; page-break-before: always; }
+  .team:first-of-type { page-break-before: avoid; }
+  .team > h2 { font-size: 18px; border-bottom: 2px solid #111; padding-bottom: 6px; margin: 0 0 10px; }
+  .intro { white-space: pre-wrap; margin: 0 0 8px; }
+  .tasks { font-size: 13px; color: #333; margin: 0 0 14px; padding-left: 18px; }
+  .rcount { font-weight: 700; margin: 0 0 12px; }
+  .resp { border: 1px solid #ddd; border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; page-break-inside: avoid; }
+  .resp > h3 { font-size: 14px; margin: 0 0 8px; }
+  .qa { padding: 8px 0; border-top: 1px solid #eee; }
+  .qa:first-of-type { border-top: 0; padding-top: 0; }
+  .qa .tag { font-size: 12px; font-weight: 700; color: #555; margin: 0; }
+  .qa .q { font-size: 11px; color: #999; margin: 0 0 3px; }
+  .qa .a { white-space: pre-wrap; margin: 0; }
+  .empty { color: #888; }
+  @media print { body { padding: 0; } }
+`;
+function reportNodes(teams, questions) {
+  return teams.map((t) => h('section', { class: 'team' },
+    h('h2', {}, teamLabel(t)),
+    t.intro && h('p', { class: 'intro' }, t.intro),
+    t.tasks.length && h('ol', { class: 'tasks' }, t.tasks.map((task) => h('li', {}, task))),
+    h('p', { class: 'rcount' }, `응답 ${t.count}명`),
+    t.responses.length
+      ? t.responses.map((r) => h('div', { class: 'resp' },
+          h('h3', {}, `User ${r.user}${r.createdAt ? ` · ${when(r.createdAt)}` : ''}`),
+          questions.map((qn, i) => h('div', { class: 'qa' },
+            h('p', { class: 'tag' }, `[${qn.tag}]`), h('p', { class: 'q' }, qn.text), h('p', { class: 'a' }, r.answers[i])))))
+      : h('p', { class: 'empty' }, '아직 제출된 답변이 없어요.')));
+}
+function openReport(title, teams, questions) {
+  const w = window.open('', '_blank');
+  if (!w) { alert('새 창이 차단됐어요. 브라우저에서 팝업을 허용한 뒤 다시 시도해주세요.'); return; }
+  const d = w.document;
+  d.title = title;
+  const total = teams.reduce((n, t) => n + t.count, 0);
+  const style = d.createElement('style'); style.textContent = REPORT_CSS; d.head.appendChild(style);
+  const body = h('div', {},
+    h('h1', {}, title),
+    h('p', { class: 'meta' }, `${new Date().toLocaleString('ko-KR')} · 팀 ${teams.length} · 전체 응답 ${total}명`),
+    reportNodes(teams, questions || DEFAULT_QUESTIONS));
+  d.body.appendChild(d.importNode(body, true));
+  // 레이아웃이 그려진 뒤 인쇄 대화상자를 연다(여기서 'PDF로 저장' 선택).
+  w.focus();
+  setTimeout(() => w.print(), 350);
+}
+// 버튼: 누르면 내용을 불러와 PDF(인쇄) 창을 연다. 처리 중에는 비활성화.
+function pdfButton(label, load) {
+  const btn = h('button', { class: 'btn', type: 'button', onclick: async () => {
+    btn.disabled = true; const t = btn.textContent; btn.textContent = '준비하는 중…';
+    try { const { title, teams, questions } = await load(); openReport(title, teams, questions); }
+    catch (err) { alert(err.message); }
+    btn.disabled = false; btn.textContent = t;
+  } }, label);
+  return btn;
+}
+
+// 관리자 첫 화면: 클래스 추가·삭제 + 기존(미지정) 팀 배정.
+function viewAdmin() {
+  return adminOnly(async (me) => {
+    const { classes, unassigned } = await api('GET', '/api/admin/classes');
+    const name = h('input', { id: 'cname', maxlength: 40, required: true, placeholder: '예: 디자인 1기 월요일반' });
+    const addS = submitter('클래스 추가', '추가하는 중…', async () => { await api('POST', '/api/admin/classes', { name: name.value }); render(); });
+    const classList = classes.length
+      ? h('div', { class: 'stack' }, classes.map((c) => h('div', { class: 'card adminrow' },
+          h('a', { class: 'adminrow-main', href: `#/admin/c/${c.id}` }, h('b', {}, c.name), h('span', { class: 'sub' }, `팀 ${c.teamCount} · 응답 ${c.responseCount}명`)),
+          h('button', { class: 'btn link danger', type: 'button', onclick: async () => {
+            if (!confirm(`'${c.name}' 클래스를 삭제할까요?\n학생은 더 이상 이 클래스로 입장할 수 없어요.\n(등록된 팀과 답변 데이터는 보존돼요.)`)) return;
+            try { await api('DELETE', `/api/admin/classes/${c.id}`, {}); render(); } catch (err) { alert(err.message); }
+          } }, '삭제'))))
+      : h('p', { class: 'sub' }, '아직 추가한 클래스가 없어요. 위에서 클래스를 추가해주세요.');
+    const blocks = [
+      topBar([['관리자']], logoutLink()),
+      head(null, '클래스 관리', me.nickname ? `${me.nickname} 님으로 들어와 있어요.` : null),
+      h('form', { onsubmit: addS.onsubmit },
+        h('div', { class: 'field' }, h('label', { for: 'cname' }, '클래스 추가'), name), addS.block),
+      h('section', { class: 'section' }, h('h2', { style: 'margin-bottom:14px' }, '클래스 목록'), classList),
+    ];
+    if (unassigned.length) {
+      const sel = h('select', { id: 'tocls', class: 'select' }, classes.map((c) => h('option', { value: String(c.id) }, c.name)));
+      const msg = h('p', { class: 'msg', role: 'alert' });
+      const moveBtn = h('button', { class: 'btn', type: 'button', onclick: async () => {
+        moveBtn.disabled = true; msg.textContent = '';
+        try { const r = await api('POST', `/api/admin/classes/${sel.value}/adopt`, { teamIds: unassigned.map((t) => t.id) }); alert(`${r.moved}개 팀을 옮겼어요.`); render(); }
+        catch (err) { msg.textContent = err.message; moveBtn.disabled = false; }
+      } }, '선택한 클래스로 옮기기');
+      blocks.push(h('section', { class: 'section' },
+        h('h2', { style: 'margin-bottom:6px' }, '기존 팀 배정'),
+        h('p', { class: 'sub', style: 'margin-bottom:14px' }, `아직 어느 클래스에도 속하지 않은 팀이 ${unassigned.length}개 있어요. 클래스를 고르면 모두 그 클래스로 옮겨져요.`),
+        h('ul', { class: 'tasks' }, unassigned.map((t) => h('li', {}, h('span', {}, t.appName), h('span', { class: 'sub' }, ` · 응답 ${t.count}명`)))),
+        classes.length
+          ? h('div', { class: 'stack', style: 'margin-top:16px' }, sel, moveBtn, msg)
+          : h('p', { class: 'sub', style: 'margin-top:12px' }, '먼저 클래스를 추가하면 여기서 옮길 수 있어요.')));
+    }
+    return blocks;
+  });
+}
+
+// 관리자: 클래스 안의 팀 목록
+function viewAdminClass(cid) {
+  return adminOnly(async () => {
+    const { class: cls, teams } = await api('GET', capi(cid, '/teams'));
+    const total = teams.reduce((n, t) => n + t.count, 0);
+    return [
+      topBar([['관리자', '#/admin'], [cls.name]], logoutLink()),
+      head(null, cls.name, '이 클래스의 팀과 답변을 관리해요.'),
+      h('section', { class: 'card pair' },
+        h('div', {}, h('p', { class: 'sub' }, '등록된 팀'), h('p', { class: 'count' }, `${teams.length}팀`)),
+        h('div', {}, h('p', { class: 'sub' }, '전체 응답'), h('p', { class: 'count' }, `${total}명`))),
+      h('div', { class: 'section' },
+        h('a', { class: 'btn', href: `#/admin/c/${cid}/questions` }, '참여자 질문지 수정')),
+      h('section', { class: 'section' }, h('h2', { style: 'margin-bottom:14px' }, '팀 목록'),
+        teamRows(teams, `#/admin/c/${cid}/t`)),
+    ];
+  });
+}
+
+// 관리자: 참여자에게 보여줄 질문지(클래스별) 수정
+function viewAdminQuestions(cid) {
+  return adminOnly(async () => {
+    const { class: cls } = await api('GET', capi(cid));
+    const questions = cls.questions || DEFAULT_QUESTIONS;
+    const base = `#/admin/c/${cid}`;
+    const fields = questions.map((q, i) => ({
+      tag: h('input', { id: `tag${i}`, maxlength: 40, required: true, value: q.tag }),
+      text: h('textarea', { id: `text${i}`, class: 'short', maxlength: 500, required: true, value: q.text }),
+    }));
+    const s = submitter('질문지 저장', '저장하는 중…', async () => {
+      await api('PUT', `/api/admin/classes/${cid}/questions`, { questions: fields.map((f) => ({ tag: f.tag.value, text: f.text.value })) });
+      go(base);
+    });
+    return [
+      topBar([['관리자', '#/admin'], [cls.name, base], ['질문지 수정']], logoutLink()),
+      head(null, '참여자 질문지 수정', `${cls.name} — 참여자가 평가할 때 보는 질문 ${questions.length}개예요.`),
+      h('form', { onsubmit: s.onsubmit },
+        fields.map((f, i) => h('section', { class: 'card stack', style: 'margin-bottom:16px' },
+          h('div', { class: 'eyebrow', style: 'margin:0' }, `질문 ${i + 1}`),
+          h('div', { class: 'field', style: 'margin:0' }, h('label', { for: `tag${i}` }, '제목', h('span', { class: 'hint' }, '예: 기획 & 컨셉')), f.tag),
+          h('div', { class: 'field', style: 'margin:0' }, h('label', { for: `text${i}` }, '질문 내용'), f.text))),
+        s.block),
+    ];
+  });
+}
+
+function viewAdminTeam(cid, no) {
+  return adminOnly(async () => {
+    const url = capi(cid, `/teams/${no}/responses`);
+    const data = await api('GET', url);
+    const base = `#/admin/c/${cid}`;
+    const msg = h('p', { class: 'msg', role: 'alert' });
+    const del = h('button', { class: 'btn danger', type: 'button', onclick: async () => {
+      if (!confirm(`${teamLabel(data.team)} 팀과 받은 답변을 모두 삭제할까요? 되돌릴 수 없어요.`)) return;
+      del.disabled = true; msg.textContent = '';
+      try { await api('DELETE', `/api/admin/classes/${cid}/teams/${no}`, {}); go(base); }
+      catch (err) { msg.textContent = err.message; del.disabled = false; }
+    } }, '이 팀 삭제하기');
+    return [
+      topBar([['관리자', '#/admin'], [data.class.name, base], [pad2(no)]], logoutLink()),
+      head(null, teamLabel(data.team)),
+      resultsBlock(url, data),
+      h('div', { class: 'section' },
+        pdfButton('이 팀 평가 PDF 다운로드', async () => ({ title: `${teamLabel(data.team)} 평가 결과`, teams: [{ ...data.team, count: data.count, responses: data.responses }], questions: data.class.questions }))),
+      h('section', { class: 'section stack' },
+        h('h2', {}, '앱 정보'),
+        teamInfo(data.team),
+        h('a', { class: 'btn', href: `${base}/t/${no}/edit` }, '앱 소개 · Task 수정하기'),
+        del, msg),
+    ];
+  });
+}
+
+function viewAdminEdit(cid, no) {
+  return adminOnly(async () => {
+    const { class: cls, team } = await api('GET', capi(cid, `/teams/${no}`));
+    const base = `#/admin/c/${cid}`;
+    return [
+      topBar([['관리자', '#/admin'], [cls.name, base], [pad2(no), `${base}/t/${no}`], ['수정']], logoutLink()),
+      head(null, '앱 소개 · Task 수정하기', teamLabel(team)),
+      teamForm(team, async (v) => { await api('PUT', `/api/admin/classes/${cid}/teams/${no}`, v); go(`${base}/t/${no}`); }),
+    ];
+  });
+}
+
+// ── 4. UT 참여자 ──────────────────────────────────────────────────────────
+async function viewJoin(cid) {
+  const { class: cls, teams } = await api('GET', capi(cid, '/teams'));
+  return [
+    topBar([classCrumb(cls), ['UT 참여자']]),
+    head(null, '평가할 팀을 선택해주세요.'),
+    teams.length
+      ? h('div', { class: 'stack' }, teams.map((t) => h('a', { class: 'btn choice', href: chash(cid, `/join/${t.teamNo}`) }, teamLabel(t))))
+      : h('div', { class: 'stack' },
+          h('p', { class: 'sub' }, '아직 등록된 팀이 없어요. 진행자가 앱을 등록하면 여기에 표시돼요.'),
+          h('button', { class: 'btn', type: 'button', onclick: render }, '새로고침')),
+  ];
+}
+
+async function viewEvaluate(cid, no) {
+  const { class: cls, team } = await api('GET', capi(cid, `/teams/${no}`));
+  const questions = cls.questions || DEFAULT_QUESTIONS;
+  // 작성 중인 답변은 이 기기에 임시 저장해서, 새로고침하거나 저장에 실패해도 사라지지 않게 한다.
+  const draftKey = `ut-draft-${cid}-${no}`;
+  const draft = store.get(draftKey) || { id: newId(), answers: [] };
+  const areas = questions.map((q, i) => h('textarea', {
+    id: `q${i}`, maxlength: 3000, required: true, value: draft.answers[i] || '', placeholder: '의견을 적어주세요',
+    oninput: () => { draft.answers = areas.map((a) => a.value); store.set(draftKey, draft); },
+  }));
+  const s = submitter('평가 제출하기', '제출하는 중…', async () => {
+    await api('POST', capi(cid, `/teams/${no}/responses`), { submissionId: draft.id, answers: areas.map((a) => a.value) });
+    store.del(draftKey);
+    show(viewSubmitted(cid, cls, team));
+  });
+  return [
+    topBar([classCrumb(cls), ['UT 참여자', chash(cid, '/join')], [pad2(team.teamNo)]]),
+    head(null, team.appName),
+    teamInfo(team),
+    h('form', { class: 'section', onsubmit: s.onsubmit },
+      questions.map((q, i) => h('div', { class: 'field' },
+        h('label', { for: `q${i}` }, `[${q.tag}]`, h('span', { class: 'qdesc' }, q.text)), areas[i])),
+      s.block),
+  ];
+}
+
+function viewSubmitted(cid, cls, team) {
+  return [
+    topBar([classCrumb(cls), ['UT 참여자', chash(cid, '/join')], [pad2(team.teamNo)], ['제출 완료']]),
+    h('div', { class: 'center' },
+      h('h1', {}, '평가가 제출됐어요.'),
+      h('p', { class: 'sub', style: 'margin-top:10px' }, `${teamLabel(team)}에 의견을 남겼어요. 고마워요!`)),
+    h('div', { class: 'stack section' },
+      // 주소가 이미 이 팀 평가 화면이라 링크로는 안 바뀐다. 다시 그려서 이 팀 평가의 첫 화면으로 간다.
+      h('button', { class: 'btn', type: 'button', onclick: render }, `${pad2(team.teamNo)} 평가 처음으로`)),
+  ];
+}
+
+// ── 라우팅 ────────────────────────────────────────────────────────────────
+// 화면 내용을 그린 뒤, '이전'을 맨 끝(마지막 버튼 아래)에 텍스트로만 붙인다.
+function show(view) {
+  const nodes = [view].flat(Infinity).filter(Boolean);
+  if (pendingBack) nodes.push(h('nav', { class: 'backrow' },
+    h('a', { class: 'back', href: pendingBack }, '‹ 이전'),
+    h('a', { class: 'btn link home', href: '#/' }, '홈으로')));
+  root.replaceChildren(...nodes);
+  window.scrollTo(0, 0);
+}
+
+let renderSeq = 0;
+async function render() {
+  const seq = ++renderSeq;
+  clearInterval(pollTimer);
+  pendingBack = null; // 클래스 선택(루트)처럼 topBar 가 없는 화면은 '이전'을 보이지 않는다
+  const P = (location.hash.replace(/^#/, '').split('?')[0]) || '/';
+  let m;
+  try {
+    const view =
+        P === '/' ? await viewClassSelect()
+      : (m = P.match(/^\/c\/(\d+)$/)) ? await viewClassHome(+m[1])
+      : (m = P.match(/^\/c\/(\d+)\/join$/)) ? await viewJoin(+m[1])
+      : (m = P.match(/^\/c\/(\d+)\/join\/(\d+)$/)) ? await viewEvaluate(+m[1], +m[2])
+      : (m = P.match(/^\/c\/(\d+)\/host$/)) ? await viewHost(+m[1])
+      : (m = P.match(/^\/c\/(\d+)\/host\/new$/)) ? await viewHostNew(+m[1])
+      : (m = P.match(/^\/c\/(\d+)\/host\/results$/)) ? await viewHostResults(+m[1])
+      : (m = P.match(/^\/c\/(\d+)\/host\/results\/(\d+)$/)) ? await viewHostTeam(+m[1], +m[2])
+      : P === '/admin' ? await viewAdmin()
+      : (m = P.match(/^\/admin\/c\/(\d+)$/)) ? await viewAdminClass(+m[1])
+      : (m = P.match(/^\/admin\/c\/(\d+)\/questions$/)) ? await viewAdminQuestions(+m[1])
+      : (m = P.match(/^\/admin\/c\/(\d+)\/t\/(\d+)$/)) ? await viewAdminTeam(+m[1], +m[2])
+      : (m = P.match(/^\/admin\/c\/(\d+)\/t\/(\d+)\/edit$/)) ? await viewAdminEdit(+m[1], +m[2])
+      : await viewClassSelect();
+    if (seq === renderSeq) show(view);
+  } catch (err) {
+    if (seq !== renderSeq) return;
+    show([topBar(), h('p', { class: 'msg' }, err.message), h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: render }, '다시 시도하기'))]);
+  }
+}
+window.addEventListener('hashchange', render);
+render();
+</script>
 </body>
 </html>
