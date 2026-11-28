@@ -344,7 +344,7 @@ async function viewHostNew(cid) {
   const cls = await getClass(cid);
   return [
     topBar([classCrumb(cls), ['UT 진행자', chash(cid, '/host')], ['앱 등록']]),
-    head(null, '우리 팀 앱 등록하기', '참여자가 평가 전에 읽을 내용이에요. 팀 번호는 등록한 순서대로 자동으로 정해져요.'),
+    head(null, '우리 팀 앱 등록하기', '사용성 테스트에 사용할 앱이나 서비스를 등록해 주세요.'),
     teamForm(null, async (v) => { const d = await api('POST', capi(cid, '/teams'), v); show(viewRegistered(cid, cls, d.team)); }),
   ];
 }
