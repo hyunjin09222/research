@@ -118,6 +118,15 @@
     .answer { padding: 14px 0; border-top: 1px solid var(--line); }
     .answer b { display: block; font-size: 13px; color: var(--sub); margin-bottom: 2px; }
     .center { text-align: center; padding: 40px 0 8px; }
+
+    /* 홈 하단: 1px 얇은 곡선 여러 겹이 잔잔히 물결치듯 흐른다 (콘텐츠 뒤, 클릭 통과) */
+    .waves { position: fixed; left: 0; right: 0; bottom: 0; width: 100%; height: 58vh; z-index: -1; pointer-events: none; }
+    .waves g, .waves path { will-change: transform; }
+    @keyframes wavetravelL { to { transform: translateX(-1440px); } }        /* 파형이 왼쪽으로 진행 */
+    @keyframes wavetravelR { from { transform: translateX(-1440px); } to { transform: translateX(0); } } /* 오른쪽으로 진행 */
+    @keyframes wavebob { 0%, 100% { transform: translateY(var(--by)); } 50% { transform: translateY(calc(var(--by) * -1)); } }
+    @media (prefers-reduced-motion: reduce) { .waves g, .waves path { animation: none !important; } }
+    @media (max-width: 600px) { .waves { display: none; } }  /* 모바일에서는 물결 숨김 */
   </style>
 </head>
 <body>
@@ -235,10 +244,47 @@ const capi = (cid, s = '') => `/api/classes/${cid}${s}`;
 const classCrumb = (cls) => [cls.name, chash(cls.id)];
 const getClass = async (cid) => (await api('GET', capi(cid))).class;
 
+// 홈 하단 물결: 1px 얇은 곡선 여러 겹이 파동치듯 흐른다.
+// 바깥 <g> 는 파형을 가로로 진행(진행파 → 마루·골이 이동하며 일렁임), 안쪽 <path> 는 세로로 잔잔히 오르내린다.
+// path 는 폭(1440)의 2배를 그리고 한 겹(1440)만 이동 → 파형 주기 480(=1440/3)이라 이음매 없이 반복.
+function waveLayer() {
+  const NS = 'http://www.w3.org/2000/svg', W = 1440, H = 420;
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('class', 'waves');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('aria-hidden', 'true');
+  const layers = [
+    { y: 246, amp: 26, ph: 0.0, dir: 'L', td: 17, by: 12, bd: 4.6, delay: 0.0, o: 0.22, c: '#64748B' },
+    { y: 282, amp: 34, ph: 1.1, dir: 'R', td: 24, by: 18, bd: 5.8, delay: 0.8, o: 0.16, c: '#94A3B8' },
+    { y: 308, amp: 20, ph: 2.2, dir: 'L', td: 13, by: 9,  bd: 3.8, delay: 0.3, o: 0.24, c: '#818CF8' },
+    { y: 334, amp: 40, ph: 0.6, dir: 'R', td: 28, by: 20, bd: 6.2, delay: 1.4, o: 0.14, c: '#64748B' },
+    { y: 360, amp: 28, ph: 3.0, dir: 'L', td: 20, by: 14, bd: 5.0, delay: 0.5, o: 0.20, c: '#94A3B8' },
+    { y: 388, amp: 22, ph: 1.7, dir: 'R', td: 15, by: 11, bd: 4.2, delay: 1.0, o: 0.22, c: '#A5B4FC' },
+  ];
+  for (const L of layers) {
+    let d = '';
+    for (let x = 0; x <= 2 * W; x += 16) {
+      const y = L.y + L.amp * Math.sin((2 * Math.PI * x) / 480 + L.ph);
+      d += (x === 0 ? 'M' : 'L') + x + ' ' + y.toFixed(1) + ' ';
+    }
+    const g = document.createElementNS(NS, 'g');
+    g.setAttribute('style', `animation: ${L.dir === 'L' ? 'wavetravelL' : 'wavetravelR'} ${L.td}s linear infinite`);
+    const path = document.createElementNS(NS, 'path');
+    for (const [k, v] of Object.entries({ d: d.trim(), fill: 'none', stroke: L.c, 'stroke-width': '1',
+      'stroke-opacity': String(L.o), 'vector-effect': 'non-scaling-stroke',
+      style: `--by:${L.by}px; animation: wavebob ${L.bd}s ease-in-out ${L.delay}s infinite` })) path.setAttribute(k, v);
+    g.appendChild(path);
+    svg.appendChild(g);
+  }
+  return svg;
+}
+
 // ── 1. 클래스 선택(첫 화면) ────────────────────────────────────────────────
 async function viewClassSelect() {
   const { classes } = await api('GET', '/api/classes');
   return [
+    waveLayer(),
     h('header', { class: 'top home-top' }, logo()),
     h('div', { style: 'height:20px' }),
     head(null, '클래스 선택', '본인의 클래스를 선택해 주세요'),
