@@ -89,6 +89,10 @@
     .card.dark .tasks b { color: rgba(255, 255, 255, 0.6); }
     /* 참여자 질문지 설명 텍스트는 진하게 */
     .qdesc { display: block; font-weight: 400; color: #374151; font-size: 15px; margin-top: 4px; }
+    /* 앱 소개 이미지 */
+    .appimg { width: 100%; border-radius: 10px; display: block; margin-bottom: 14px; background: #fff; }
+    .imgwrap { margin-top: 10px; }
+    .imgprev { width: 100%; border-radius: 10px; display: block; border: 1px solid var(--line); background: #fff; }
 
     .code { font: 700 30px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: 0.1em; color: var(--accent); margin: 8px 0 14px; }
     .pair { display: flex; flex-wrap: wrap; gap: 4px 48px; }
@@ -218,8 +222,9 @@ function topBar(crumbs = [], ...extra) {
 const head = (eyebrow, title, desc) => h('header', { class: 'head' },
   eyebrow && h('div', { class: 'eyebrow' }, eyebrow), h('h1', {}, title), desc && h('p', { class: 'sub' }, desc));
 
-function teamInfo(team) {
+function teamInfo(team, imageUrl) {
   return h('section', { class: 'card dark' },
+    team.hasImage && imageUrl && h('img', { class: 'appimg', src: imageUrl, alt: `${team.appName} 앱 소개 이미지`, loading: 'lazy' }),
     h('p', { class: 'pre' }, team.intro),
     h('ul', { class: 'tasks' }, team.tasks.map((t, i) => h('li', {}, h('b', {}, `Task ${i + 1}`), h('span', { class: 'pre' }, t)))));
 }
@@ -307,8 +312,27 @@ async function viewClassHome(cid) {
 }
 
 // ── 3. UT 진행자 ──────────────────────────────────────────────────────────
+// 고른 이미지를 1920×1080 안으로 줄여 JPG data URL 로 만든다(용량·전송 부담 완화).
+function downscaleImage(file, maxW = 1920, maxH = 1080) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const im = new Image();
+    im.onload = () => {
+      URL.revokeObjectURL(url);
+      const scale = Math.min(1, maxW / im.width, maxH / im.height);
+      const w = Math.max(1, Math.round(im.width * scale)), hh = Math.max(1, Math.round(im.height * scale));
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = hh;
+      cv.getContext('2d').drawImage(im, 0, 0, w, hh);
+      try { resolve(cv.toDataURL('image/jpeg', 0.85)); } catch (e) { reject(e); }
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('load')); };
+    im.src = url;
+  });
+}
+
 // 등록/수정 공용 폼. team 이 있으면 수정 모드. onSave(values) 로 저장 동작을 받는다.
-function teamForm(team, onSave) {
+// existingImageUrl: 수정 모드에서 기존 이미지가 있으면 그 주소(미리보기용).
+function teamForm(team, onSave, existingImageUrl) {
   const f = {
     appName: h('input', { id: 'appName', maxlength: 40, required: true, value: team?.appName ?? '' }),
     intro: h('textarea', { id: 'intro', maxlength: 600, required: true, value: team?.intro ?? '' }),
@@ -316,13 +340,43 @@ function teamForm(team, onSave) {
     task2: h('textarea', { id: 'task2', class: 'short', maxlength: 300, required: true, value: team?.tasks[1] ?? '' }),
     task3: h('textarea', { id: 'task3', class: 'short', maxlength: 300, value: team?.tasks[2] ?? '' }),
   };
-  const values = () => ({ appName: f.appName.value, intro: f.intro.value, task1: f.task1.value, task2: f.task2.value, task3: f.task3.value });
+  // ── 앱 소개 이미지(가로형 1장) ──
+  let imgData = null;       // 새로 고른 이미지(JPG data URL)
+  let removeImg = false;    // 기존 이미지 제거 여부
+  const preview = h('img', { class: 'imgprev', alt: '앱 소개 이미지 미리보기' });
+  const removeBtn = h('button', { class: 'btn link danger', type: 'button', style: 'margin-top:8px' }, '이미지 제거');
+  const previewWrap = h('div', { class: 'imgwrap', hidden: true }, preview, removeBtn);
+  const imsg = h('p', { class: 'msg' });
+  const fileInput = h('input', { id: 'appImage', type: 'file', accept: 'image/png,image/jpeg', style: 'display:none' });
+  const pickBtn = h('button', { class: 'btn', type: 'button', style: 'margin-top:10px' }, existingImageUrl ? '이미지 바꾸기' : '이미지 선택');
+  const showPrev = (src) => { if (src) { preview.src = src; previewWrap.hidden = false; } else { preview.removeAttribute('src'); previewWrap.hidden = true; } };
+  if (existingImageUrl) showPrev(existingImageUrl);
+  pickBtn.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', async () => {
+    const file = fileInput.files && fileInput.files[0]; fileInput.value = '';
+    if (!file) return;
+    if (!/^image\/(png|jpeg)$/.test(file.type)) { imsg.textContent = 'PNG 또는 JPG 이미지만 올릴 수 있어요.'; return; }
+    imsg.textContent = '';
+    try { imgData = await downscaleImage(file); removeImg = false; showPrev(imgData); pickBtn.textContent = '이미지 바꾸기'; }
+    catch { imsg.textContent = '이미지를 불러오지 못했어요. 다른 이미지를 시도해주세요.'; }
+  });
+  removeBtn.addEventListener('click', () => { imgData = null; removeImg = true; showPrev(null); pickBtn.textContent = '이미지 선택'; });
+
+  const values = () => {
+    const v = { appName: f.appName.value, intro: f.intro.value, task1: f.task1.value, task2: f.task2.value, task3: f.task3.value };
+    if (imgData) v.image = imgData; else if (removeImg) v.removeImage = true;
+    return v;
+  };
   const s = submitter(team ? '수정 내용 저장하기' : '등록하기', team ? '저장하는 중…' : '등록하는 중…', () => onSave(values()));
   const field = (id, label, hint, optional) => h('div', { class: 'field' },
     h('label', { for: id }, label, optional && h('span', { class: 'opt' }, '선택'), hint && h('span', { class: 'hint' }, hint)), f[id]);
   return h('form', { onsubmit: s.onsubmit },
     field('appName', '앱 이름'),
     field('intro', '앱 소개', '어떤 앱인지 2~3문장으로 소개해주세요.'),
+    h('div', { class: 'field' },
+      h('label', { for: 'appImage' }, '앱 소개 이미지', h('span', { class: 'opt' }, '선택'),
+        h('span', { class: 'hint' }, '앱 화면과 주요 기능을 가로형 이미지 한 장으로 소개해 주세요. 1,920 × 1,080px · PNG 또는 JPG · 최대 1장 (PPT 와이드스크린 비율)')),
+      previewWrap, fileInput, pickBtn, imsg),
     field('task1', 'Task 1', '참여자가 앱에서 해볼 일을 적어주세요.'),
     field('task2', 'Task 2'),
     field('task3', 'Task 3', null, true),
@@ -336,7 +390,7 @@ async function viewHost(cid) {
     head(null, '우리 팀 앱을 준비해요', '앱을 등록하면 참여자 화면의 팀 목록에 바로 표시돼요. 참여자가 남긴 답변은 바로 볼 수 있어요.'),
     h('div', { class: 'stack' },
       h('a', { class: 'btn choice', href: chash(cid, '/host/new') }, '우리 팀 앱 등록하기'),
-      h('a', { class: 'btn choice', href: chash(cid, '/host/results') }, '답변 보기')),
+      h('a', { class: 'btn choice', href: chash(cid, '/host/results') }, '테스트 답변 보기')),
   ];
 }
 
@@ -344,10 +398,11 @@ async function viewHostNew(cid) {
   const cls = await getClass(cid);
   return [
     topBar([classCrumb(cls), ['UT 진행자', chash(cid, '/host')], ['앱 등록']]),
-    head(null, '우리 팀 앱 등록하기', '사용성 테스트에 사용할 앱이나 서비스를 등록해 주세요.'),
+    head(null, '우리 팀 앱 등록하기', ['사용성 테스트에 사용할 우리 팀의 앱이나 서비스를 등록해 주세요.', h('br'), h('strong', { style: 'color:var(--ink);font-weight:700' }, '등록 후에는 내용을 수정할 수 없으니, 제출 전에 입력한 내용을 한 번 더 확인해 주세요.')]),
     teamForm(null, async (v) => { const d = await api('POST', capi(cid, '/teams'), v); show(viewRegistered(cid, cls, d.team)); }),
   ];
 }
+
 
 function viewRegistered(cid, cls, team) {
   return [
@@ -356,7 +411,7 @@ function viewRegistered(cid, cls, team) {
     h('section', { class: 'card' },
       h('h2', {}, '우리 팀 번호'),
       h('p', { class: 'code' }, pad2(team.teamNo)),
-      h('p', { class: 'sub' }, '앱 소개나 Task를 고쳐야 하면 관리자에게 알려주세요.')),
+      h('p', { class: 'sub' }, '앱 소개·이미지·Task를 고쳐야 하면 관리자에게 알려주세요.')),
     h('div', { class: 'stack section' },
       h('a', { class: 'btn primary', href: chash(cid, `/host/results/${team.teamNo}`) }, '우리 팀 답변 보기'),
       h('a', { class: 'btn', href: chash(cid) }, '클래스 홈으로')),
@@ -372,7 +427,7 @@ const teamRows = (teams, base) => teams.length
 async function viewHostResults(cid) {
   const { class: cls, teams } = await api('GET', capi(cid, '/teams'));
   return [
-    topBar([classCrumb(cls), ['UT 진행자', chash(cid, '/host')], ['답변 보기']]),
+    topBar([classCrumb(cls), ['UT 진행자', chash(cid, '/host')], ['테스트 답변 보기']]),
     head(null, '답변을 볼 팀을 선택해주세요.'),
     teamRows(teams, chash(cid, '/host/results')),
   ];
@@ -423,13 +478,14 @@ async function viewHostTeam(cid, no) {
   const url = capi(cid, `/teams/${no}/responses`);
   const data = await api('GET', url);
   return [
-    topBar([classCrumb(data.class), ['UT 진행자', chash(cid, '/host')], ['답변 보기', chash(cid, '/host/results')], [pad2(no)]]),
+    topBar([classCrumb(data.class), ['UT 진행자', chash(cid, '/host')], ['테스트 답변 보기', chash(cid, '/host/results')], [pad2(no)]]),
     head(null, teamLabel(data.team)),
     resultsBlock(url, data),
     h('div', { class: 'section' },
       pdfButton('이 팀 평가 PDF 다운로드', async () => {
         const d = await api('GET', url);
-        return { title: `${teamLabel(d.team)} 평가 결과`, teams: [{ ...d.team, count: d.count, responses: d.responses }], questions: d.class.questions };
+        return { title: `${teamLabel(d.team)} 평가 결과`, questions: d.class.questions,
+          teams: [{ ...d.team, count: d.count, responses: d.responses, imageUrl: d.team.hasImage ? location.origin + capi(cid, `/teams/${no}/image`) : null }] };
       })),
   ];
 }
@@ -475,6 +531,7 @@ const REPORT_CSS = `
   .team { margin-bottom: 28px; page-break-before: always; }
   .team:first-of-type { page-break-before: avoid; }
   .team > h2 { font-size: 18px; border-bottom: 2px solid #111; padding-bottom: 6px; margin: 0 0 10px; }
+  .rimg { max-width: 100%; display: block; margin: 0 0 10px; border: 1px solid #ddd; border-radius: 6px; }
   .intro { white-space: pre-wrap; margin: 0 0 8px; }
   .tasks { font-size: 13px; color: #333; margin: 0 0 14px; padding-left: 18px; }
   .rcount { font-weight: 700; margin: 0 0 12px; }
@@ -491,6 +548,7 @@ const REPORT_CSS = `
 function reportNodes(teams, questions) {
   return teams.map((t) => h('section', { class: 'team' },
     h('h2', {}, teamLabel(t)),
+    t.imageUrl && h('img', { class: 'rimg', src: t.imageUrl }),
     t.intro && h('p', { class: 'intro' }, t.intro),
     t.tasks.length && h('ol', { class: 'tasks' }, t.tasks.map((task) => h('li', {}, task))),
     h('p', { class: 'rcount' }, `응답 ${t.count}명`),
@@ -513,9 +571,11 @@ function openReport(title, teams, questions) {
     h('p', { class: 'meta' }, `${new Date().toLocaleString('ko-KR')} · 팀 ${teams.length} · 전체 응답 ${total}명`),
     reportNodes(teams, questions || DEFAULT_QUESTIONS));
   d.body.appendChild(d.importNode(body, true));
-  // 레이아웃이 그려진 뒤 인쇄 대화상자를 연다(여기서 'PDF로 저장' 선택).
-  w.focus();
-  setTimeout(() => w.print(), 350);
+  // 이미지가 모두 로드된 뒤 인쇄 대화상자를 연다(여기서 'PDF로 저장' 선택).
+  const imgs = [...d.images];
+  const ready = Promise.all(imgs.map((im) => im.complete ? null : new Promise((r) => { im.onload = im.onerror = r; })));
+  const go = () => { w.focus(); try { w.print(); } catch {} };
+  Promise.race([ready, new Promise((r) => setTimeout(r, 4000))]).then(() => setTimeout(go, 150));
 }
 // 버튼: 누르면 내용을 불러와 PDF(인쇄) 창을 연다. 처리 중에는 비활성화.
 function pdfButton(label, load) {
@@ -632,10 +692,11 @@ function viewAdminTeam(cid, no) {
       head(null, teamLabel(data.team)),
       resultsBlock(url, data),
       h('div', { class: 'section' },
-        pdfButton('이 팀 평가 PDF 다운로드', async () => ({ title: `${teamLabel(data.team)} 평가 결과`, teams: [{ ...data.team, count: data.count, responses: data.responses }], questions: data.class.questions }))),
+        pdfButton('이 팀 평가 PDF 다운로드', async () => ({ title: `${teamLabel(data.team)} 평가 결과`, questions: data.class.questions,
+          teams: [{ ...data.team, count: data.count, responses: data.responses, imageUrl: data.team.hasImage ? location.origin + capi(cid, `/teams/${no}/image`) : null }] }))),
       h('section', { class: 'section stack' },
         h('h2', {}, '앱 정보'),
-        teamInfo(data.team),
+        teamInfo(data.team, capi(cid, `/teams/${no}/image`)),
         h('a', { class: 'btn', href: `${base}/t/${no}/edit` }, '앱 소개 · Task 수정하기'),
         del, msg),
     ];
@@ -649,7 +710,7 @@ function viewAdminEdit(cid, no) {
     return [
       topBar([['관리자', '#/admin'], [cls.name, base], [pad2(no), `${base}/t/${no}`], ['수정']], logoutLink()),
       head(null, '앱 소개 · Task 수정하기', teamLabel(team)),
-      teamForm(team, async (v) => { await api('PUT', `/api/admin/classes/${cid}/teams/${no}`, v); go(`${base}/t/${no}`); }),
+      teamForm(team, async (v) => { await api('PUT', `/api/admin/classes/${cid}/teams/${no}`, v); go(`${base}/t/${no}`); }, team.hasImage ? capi(cid, `/teams/${no}/image`) : null),
     ];
   });
 }
@@ -686,7 +747,7 @@ async function viewEvaluate(cid, no) {
   return [
     topBar([classCrumb(cls), ['UT 참여자', chash(cid, '/join')], [pad2(team.teamNo)]]),
     head(null, team.appName),
-    teamInfo(team),
+    teamInfo(team, capi(cid, `/teams/${no}/image`)),
     h('form', { class: 'section', onsubmit: s.onsubmit },
       questions.map((q, i) => h('div', { class: 'field' },
         h('label', { for: `q${i}` }, `[${q.tag}]`, h('span', { class: 'qdesc' }, q.text)), areas[i])),

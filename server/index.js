@@ -39,6 +39,9 @@ const TYPES = {
 
 const MAX = { className: 40, appName: 40, intro: 600, task: 300, answer: 3000, id: 64, qtag: 40, qtext: 500 };
 const MAX_BODY = 64 * 1024;
+const UPLOAD_BODY = 8 * 1024 * 1024;   // 이미지 포함 등록·수정 요청 허용 크기(base64 포함)
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 저장 이미지 원본 바이트 상한
+const IMAGE_TYPES = { 'image/png': true, 'image/jpeg': true };
 
 // 참여자에게 보여줄 기본 질문지(클래스를 만들면 이 4개로 시작하고, 관리자가 클래스마다 수정할 수 있다).
 const QUESTION_COUNT = 4;
@@ -61,6 +64,7 @@ const SCHEMA_TEAMS = `CREATE TABLE teams (
   team_no INTEGER NOT NULL,                   -- 클래스 안에서의 표시·주소 번호
   app_name TEXT NOT NULL, intro TEXT NOT NULL,
   task1 TEXT NOT NULL, task2 TEXT NOT NULL, task3 TEXT NOT NULL DEFAULT '',
+  image BLOB, image_type TEXT,                 -- 앱 소개 이미지 1장(가로형). NULL 이면 없음
   created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
   UNIQUE (class_id, team_no)
 )`;
@@ -112,6 +116,12 @@ if (teamCols.length === 0) {
   } catch (err) { db.exec('ROLLBACK'); throw err; }
 }
 db.exec('PRAGMA foreign_keys = ON;');
+// 기존 teams 테이블에 앱 소개 이미지 칸이 없으면 추가.
+{
+  const tc = db.prepare('PRAGMA table_info(teams)').all().map((c) => c.name);
+  if (!tc.includes('image')) db.exec('ALTER TABLE teams ADD COLUMN image BLOB');
+  if (!tc.includes('image_type')) db.exec('ALTER TABLE teams ADD COLUMN image_type TEXT');
+}
 
 const q = {
   classesActive: db.prepare('SELECT id, name FROM classes WHERE deleted_at IS NULL ORDER BY id'),
@@ -133,8 +143,11 @@ const q = {
   teamListByClass: db.prepare(`SELECT t.team_no, t.app_name, COUNT(r.id) AS n FROM teams t
     LEFT JOIN responses r ON r.team_id = t.id
     WHERE t.class_id = ? GROUP BY t.id ORDER BY t.team_no`),
-  teamByClassNo: db.prepare('SELECT * FROM teams WHERE class_id = ? AND team_no = ?'),
-  teamById: db.prepare('SELECT * FROM teams WHERE id = ?'),
+  // 이미지 BLOB 은 무거우니 평소 조회에선 빼고, image_type 으로 유무만 본다.
+  teamByClassNo: db.prepare('SELECT id, class_id, team_no, app_name, intro, task1, task2, task3, image_type, created_at, updated_at FROM teams WHERE class_id = ? AND team_no = ?'),
+  teamById: db.prepare('SELECT id, class_id, team_no, app_name, intro, task1, task2, task3, image_type, created_at, updated_at FROM teams WHERE id = ?'),
+  imageOf: db.prepare('SELECT image, image_type FROM teams WHERE id = ?'),
+  setImage: db.prepare('UPDATE teams SET image = ?, image_type = ? WHERE id = ?'),
   // 팀 번호는 클래스 안에서 등록 순서대로 1, 2, 3 … (번호 매기기와 저장이 한 문장이라 동시에 등록해도 겹치지 않는다).
   insertTeam: db.prepare(`INSERT INTO teams (class_id, team_no, app_name, intro, task1, task2, task3, created_at, updated_at)
     SELECT ?, COALESCE(MAX(team_no), 0) + 1, ?, ?, ?, ?, ?, ?, ? FROM teams WHERE class_id = ?`),
@@ -157,13 +170,13 @@ function sendJson(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-function readJson(req) {
+function readJson(req, maxBytes = MAX_BODY) {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
     req.on('data', (c) => {
       size += c.length;
-      if (size > MAX_BODY) { reject(fail(413, '내용이 너무 길어요.')); req.destroy(); return; }
+      if (size > maxBytes) { reject(fail(413, '내용이 너무 큽니다. 이미지 크기를 줄여주세요.')); req.destroy(); return; }
       chunks.push(c);
     });
     req.on('end', () => {
@@ -186,6 +199,38 @@ function readTeamFields(body) {
   return f;
 }
 
+// 요청의 이미지 지정을 해석한다.
+//  - body.image: data URL(data:image/png;base64,...) → 새 이미지로 교체
+//  - body.removeImage === true → 이미지 제거
+//  - 둘 다 없으면 null(변경 없음)
+// 반환: undefined(변경 없음) | { buf: null } (제거) | { buf: Buffer, type } (교체)
+function parseImageChange(body) {
+  if (body.removeImage === true) return { buf: null, type: null };
+  const v = body.image;
+  if (typeof v !== 'string' || !v) return undefined;
+  const m = /^data:([^;,]+);base64,([A-Za-z0-9+/=]+)$/.exec(v);
+  if (!m || !IMAGE_TYPES[m[1]]) throw fail(400, '이미지는 PNG 또는 JPG 형식만 올릴 수 있어요.');
+  let buf;
+  try { buf = Buffer.from(m[2], 'base64'); } catch { throw fail(400, '이미지를 읽지 못했어요. 다시 시도해주세요.'); }
+  if (!buf.length) throw fail(400, '이미지를 읽지 못했어요. 다시 시도해주세요.');
+  if (buf.length > MAX_IMAGE_BYTES) throw fail(413, '이미지 용량이 너무 큽니다. 더 작은 이미지를 올려주세요.');
+  return { buf, type: m[1] };
+}
+// 팀 저장 후 이미지 변경을 반영한다.
+function applyImageChange(teamId, change) {
+  if (change === undefined) return;        // 변경 없음
+  q.setImage.run(change.buf, change.type, teamId);
+}
+// 이름·소개·태스크·이미지 수정(진행자·관리자 공용). 비밀번호는 없다.
+async function updateTeamFromBody(req, team) {
+  const body = await readJson(req, UPLOAD_BODY);
+  const f = readTeamFields(body);
+  const img = parseImageChange(body);
+  q.updateTeam.run(f.appName, f.intro, f.task1, f.task2, f.task3, new Date().toISOString(), team.id);
+  applyImageChange(team.id, img);
+  return publicTeam(q.teamById.get(team.id));
+}
+
 // 클래스에 저장된 질문지를 꺼낸다. 비어 있거나 깨졌으면 기본 질문지로 대체.
 function classQuestions(c) {
   try {
@@ -200,6 +245,7 @@ const publicClass = (c) => ({ id: c.id, name: c.name, questions: classQuestions(
 const publicTeam = (t) => ({
   teamNo: t.team_no, appName: t.app_name, intro: t.intro,
   tasks: [t.task1, t.task2, t.task3].filter(Boolean),
+  hasImage: Boolean(t.image_type),
 });
 function teamResults(team) {
   const responses = q.responses.all(team.id).map((r) => ({
@@ -380,11 +426,7 @@ async function handleAdmin(req, res, url) {
     const cls = activeClass(Number(tm[1]));
     const team = q.teamByClassNo.get(cls.id, Number(tm[2]));
     if (!team) throw fail(404, '등록되지 않은 팀이에요.');
-    if (method === 'PUT') {
-      const f = readTeamFields(await readJson(req));
-      q.updateTeam.run(f.appName, f.intro, f.task1, f.task2, f.task3, new Date().toISOString(), team.id);
-      return sendJson(res, 200, { team: publicTeam(q.teamById.get(team.id)) });
-    }
+    if (method === 'PUT') return sendJson(res, 200, { team: await updateTeamFromBody(req, team) });
     if (method === 'DELETE') {
       db.exec('BEGIN');
       try { q.deleteResponses.run(team.id); q.deleteTeam.run(team.id); db.exec('COMMIT'); }
@@ -423,25 +465,39 @@ async function handleClasses(req, res, url) {
       return sendJson(res, 200, { class: classInfo, teams: q.teamListByClass.all(cls.id).map((t) => ({ teamNo: t.team_no, appName: t.app_name, count: t.n })) });
     }
     if (method === 'POST') {
-      const f = readTeamFields(await readJson(req));
+      const body = await readJson(req, UPLOAD_BODY);
+      const f = readTeamFields(body);
+      const img = parseImageChange(body);
       const now = new Date().toISOString();
       const { lastInsertRowid } = q.insertTeam.run(cls.id, f.appName, f.intro, f.task1, f.task2, f.task3, now, now, cls.id);
+      applyImageChange(Number(lastInsertRowid), img);
       return sendJson(res, 201, { class: classInfo, team: publicTeam(q.teamById.get(Number(lastInsertRowid))) });
     }
     throw fail(405, '지원하지 않는 요청이에요.');
   }
 
-  // /api/classes/:cid/teams/:no [/responses]
+  // /api/classes/:cid/teams/:no [/responses|/image]
   const teamNo = Number(parts[4]);
   if (!Number.isInteger(teamNo)) throw fail(404, '없는 주소예요.');
   const team = q.teamByClassNo.get(cls.id, teamNo);
   if (!team) throw fail(404, '등록되지 않은 팀이에요.');
-  const isResp = parts[5] === 'responses';
-  if (parts.length > (isResp ? 6 : 5)) throw fail(404, '없는 주소예요.');
+  const sub = parts[5]; // undefined | 'responses' | 'image'
+  if (sub && sub !== 'responses' && sub !== 'image') throw fail(404, '없는 주소예요.');
+  if (parts.length > (sub ? 6 : 5)) throw fail(404, '없는 주소예요.');
 
-  if (!isResp && method === 'GET') return sendJson(res, 200, { class: classInfo, team: publicTeam(team) });
-  if (isResp && method === 'GET') return sendJson(res, 200, { class: classInfo, ...teamResults(team) });
-  if (isResp && method === 'POST') {
+  // 앱 소개 이미지(가로형 1장) — 누구나 볼 수 있다.
+  if (sub === 'image' && method === 'GET') {
+    const row = q.imageOf.get(team.id);
+    if (!row || !row.image) throw fail(404, '이미지가 없어요.');
+    res.writeHead(200, { 'Content-Type': row.image_type, 'Content-Length': row.image.length, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
+    return res.end(Buffer.from(row.image));
+  }
+
+  // 팀 정보 조회 / 수정(진행자: 비밀번호 없이 이름·소개·이미지·태스크 수정)
+  if (!sub && method === 'GET') return sendJson(res, 200, { class: classInfo, team: publicTeam(team) });
+
+  if (sub === 'responses' && method === 'GET') return sendJson(res, 200, { class: classInfo, ...teamResults(team) });
+  if (sub === 'responses' && method === 'POST') {
     const body = await readJson(req);
     const submissionId = text(body.submissionId, MAX.id);
     if (submissionId.length < 16) throw fail(400, '요청 형식이 올바르지 않아요.');
