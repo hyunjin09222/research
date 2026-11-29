@@ -21,6 +21,7 @@
       word-break: keep-all; overflow-wrap: anywhere;
     }
     main { max-width: 560px; margin: 0 auto; padding: 20px 20px 48px; }
+    main.wide { max-width: 880px; }  /* 사용자 테스트(평가) 화면만 넓게 */
     h1 { font-size: 28px; line-height: 1.3; margin: 0; letter-spacing: -0.02em; }
     h2 { font-size: 18px; margin: 0; letter-spacing: -0.01em; }
     p { margin: 0; }
@@ -77,6 +78,9 @@
     textarea.short { min-height: 84px; }
     input:disabled { background: var(--soft); color: var(--sub); }
     .actions { margin-top: 32px; }
+    .evalform .actions { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+    .evalform .actions .btn { width: auto; min-height: 46px; padding: 0 26px; }
+    .evalform .actions .msg { margin: 0; }
     .msg { color: var(--warn); font-size: 15px; margin-top: 12px; min-height: 1px; }
 
     .tasks { margin: 16px 0 0; padding: 0; list-style: none; }
@@ -89,10 +93,13 @@
     .card.dark .tasks b { color: rgba(255, 255, 255, 0.6); }
     /* 참여자 질문지 설명 텍스트는 진하게 */
     .qdesc { display: block; font-weight: 400; color: #374151; font-size: 15px; margin-top: 4px; }
-    /* 앱 소개 이미지 */
-    .appimg { width: 100%; border-radius: 10px; display: block; margin-bottom: 14px; background: #fff; }
+    /* 앱 소개 이미지 (데스크톱: 넓은 본문 폭 가득 / 모바일: 화면 좌우 꽉 차게) */
+    .appimg { display: block; width: 100%; border-radius: 12px; margin: 0 0 24px; }
+    @media (max-width: 600px) { .appimg { width: 100vw; margin-left: calc(50% - 50vw); margin-right: calc(50% - 50vw); border-radius: 0; } }
     .imgwrap { margin-top: 10px; }
     .imgprev { width: 100%; border-radius: 10px; display: block; border: 1px solid var(--line); background: #fff; }
+    .appinfo { margin-bottom: 4px; }
+    .appinfo .tasks { margin-top: 10px; }
 
     .code { font: 700 30px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: 0.1em; color: var(--accent); margin: 8px 0 14px; }
     .pair { display: flex; flex-wrap: wrap; gap: 4px 48px; }
@@ -222,12 +229,16 @@ function topBar(crumbs = [], ...extra) {
 const head = (eyebrow, title, desc) => h('header', { class: 'head' },
   eyebrow && h('div', { class: 'eyebrow' }, eyebrow), h('h1', {}, title), desc && h('p', { class: 'sub' }, desc));
 
-function teamInfo(team, imageUrl) {
-  return h('section', { class: 'card dark' },
-    team.hasImage && imageUrl && h('img', { class: 'appimg', src: imageUrl, alt: `${team.appName} 앱 소개 이미지`, loading: 'lazy' }),
-    h('p', { class: 'pre' }, team.intro),
-    h('ul', { class: 'tasks' }, team.tasks.map((t, i) => h('li', {}, h('b', {}, `Task ${i + 1}`), h('span', { class: 'pre' }, t)))));
+// 앱 소개 + Task — 배경 박스 없이 텍스트로만 보여준다.
+function teamInfo(team) {
+  return h('section', { class: 'appinfo' },
+    team.intro && h('p', { class: 'pre' }, team.intro),
+    team.tasks.length ? h('ul', { class: 'tasks' }, team.tasks.map((t, i) => h('li', {}, h('b', {}, `Task ${i + 1}`), h('span', { class: 'pre' }, t)))) : null);
 }
+// 앱 소개 이미지: 배경 박스 없이 크게(모바일은 화면 좌우 꽉 차게) 보여준다.
+const appImage = (team, imageUrl) => (team.hasImage && imageUrl)
+  ? h('img', { class: 'appimg', src: imageUrl, alt: `${team.appName} 앱 소개 이미지`, loading: 'lazy' })
+  : null;
 
 // 제출 버튼: 처리 중에는 비활성화, 실패하면 입력을 그대로 둔 채 메시지만 보여준다.
 function submitter(label, busyLabel, run) {
@@ -485,7 +496,7 @@ async function viewHostTeam(cid, no) {
       pdfButton('이 팀 평가 PDF 다운로드', async () => {
         const d = await api('GET', url);
         return { title: `${teamLabel(d.team)} 평가 결과`, questions: d.class.questions,
-          teams: [{ ...d.team, count: d.count, responses: d.responses, imageUrl: d.team.hasImage ? location.origin + capi(cid, `/teams/${no}/image`) : null }] };
+          teams: [{ ...d.team, count: d.count, responses: d.responses }] };
       })),
   ];
 }
@@ -531,7 +542,6 @@ const REPORT_CSS = `
   .team { margin-bottom: 28px; page-break-before: always; }
   .team:first-of-type { page-break-before: avoid; }
   .team > h2 { font-size: 18px; border-bottom: 2px solid #111; padding-bottom: 6px; margin: 0 0 10px; }
-  .rimg { max-width: 100%; display: block; margin: 0 0 10px; border: 1px solid #ddd; border-radius: 6px; }
   .intro { white-space: pre-wrap; margin: 0 0 8px; }
   .tasks { font-size: 13px; color: #333; margin: 0 0 14px; padding-left: 18px; }
   .rcount { font-weight: 700; margin: 0 0 12px; }
@@ -548,7 +558,6 @@ const REPORT_CSS = `
 function reportNodes(teams, questions) {
   return teams.map((t) => h('section', { class: 'team' },
     h('h2', {}, teamLabel(t)),
-    t.imageUrl && h('img', { class: 'rimg', src: t.imageUrl }),
     t.intro && h('p', { class: 'intro' }, t.intro),
     t.tasks.length && h('ol', { class: 'tasks' }, t.tasks.map((task) => h('li', {}, task))),
     h('p', { class: 'rcount' }, `응답 ${t.count}명`),
@@ -693,10 +702,11 @@ function viewAdminTeam(cid, no) {
       resultsBlock(url, data),
       h('div', { class: 'section' },
         pdfButton('이 팀 평가 PDF 다운로드', async () => ({ title: `${teamLabel(data.team)} 평가 결과`, questions: data.class.questions,
-          teams: [{ ...data.team, count: data.count, responses: data.responses, imageUrl: data.team.hasImage ? location.origin + capi(cid, `/teams/${no}/image`) : null }] }))),
+          teams: [{ ...data.team, count: data.count, responses: data.responses }] }))),
       h('section', { class: 'section stack' },
         h('h2', {}, '앱 정보'),
-        teamInfo(data.team, capi(cid, `/teams/${no}/image`)),
+        appImage(data.team, capi(cid, `/teams/${no}/image`)),
+        teamInfo(data.team),
         h('a', { class: 'btn', href: `${base}/t/${no}/edit` }, '앱 소개 · Task 수정하기'),
         del, msg),
     ];
@@ -747,15 +757,19 @@ async function viewEvaluate(cid, no) {
   return [
     topBar([classCrumb(cls), ['UT 참여자', chash(cid, '/join')], [pad2(team.teamNo)]]),
     head(null, team.appName),
-    teamInfo(team, capi(cid, `/teams/${no}/image`)),
-    h('form', { class: 'section', onsubmit: s.onsubmit },
-      questions.map((q, i) => h('div', { class: 'field' },
-        h('label', { for: `q${i}` }, `[${q.tag}]`, h('span', { class: 'qdesc' }, q.text)), areas[i])),
-      s.block),
+    appImage(team, capi(cid, `/teams/${no}/image`)),
+    // 이미지 아래 소개·Task·질문지는 이미지 폭에 맞춰 넓혀 좌우 여백을 줄인다(데스크톱).
+    h('div', { class: 'wide' },
+      teamInfo(team),
+      h('form', { class: 'section evalform', onsubmit: s.onsubmit },
+        questions.map((q, i) => h('div', { class: 'field' },
+          h('label', { for: `q${i}` }, `[${q.tag}]`, h('span', { class: 'qdesc' }, q.text)), areas[i])),
+        s.block)),
   ];
 }
 
 function viewSubmitted(cid, cls, team) {
+  root.classList.remove('wide'); // 제출 완료 확인 화면은 일반 폭(버튼도 보통 크기)
   return [
     topBar([classCrumb(cls), ['UT 참여자', chash(cid, '/join')], [pad2(team.teamNo)], ['제출 완료']]),
     h('div', { class: 'center' },
@@ -784,6 +798,8 @@ async function render() {
   clearInterval(pollTimer);
   pendingBack = null; // 클래스 선택(루트)처럼 topBar 가 없는 화면은 '이전'을 보이지 않는다
   const P = (location.hash.replace(/^#/, '').split('?')[0]) || '/';
+  // 사용자 테스트(평가) 화면만 넓은 폭으로 이미지·내용을 크게.
+  root.classList.toggle('wide', /^\/c\/\d+\/join\/\d+$/.test(P));
   let m;
   try {
     const view =
