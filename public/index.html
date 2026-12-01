@@ -78,6 +78,8 @@
     textarea.short { min-height: 84px; }
     input:disabled { background: var(--soft); color: var(--sub); }
     .actions { margin-top: 32px; }
+    .samplerow { display: flex; justify-content: flex-end; margin-bottom: 16px; }
+    .btn.small { width: auto; min-height: 40px; padding: 0 16px; font-size: 14px; }
     .evalform .actions { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
     .evalform .actions .btn { width: auto; min-height: 46px; padding: 0 26px; }
     .evalform .actions .msg { margin: 0; }
@@ -410,7 +412,7 @@ async function viewHostNew(cid) {
   return [
     topBar([classCrumb(cls), ['UT 진행자', chash(cid, '/host')], ['앱 등록']]),
     head(null, '우리 팀 앱 등록하기', ['사용성 테스트에 사용할 우리 팀의 앱이나 서비스를 등록해 주세요.', h('br'), h('strong', { style: 'color:var(--ink);font-weight:700' }, '등록 후에는 내용을 수정할 수 없으니, 제출 전에 입력한 내용을 한 번 더 확인해 주세요.')]),
-    h('div', { style: 'margin-bottom:22px' }, h('a', { class: 'btn', href: chash(cid, '/sample') }, '작성 예시 보기')),
+    h('div', { class: 'samplerow' }, h('a', { class: 'btn small', href: chash(cid, '/sample') }, '작성 예시 보기')),
     teamForm(null, async (v) => { const d = await api('POST', capi(cid, '/teams'), v); show(viewRegistered(cid, cls, d.team)); }),
   ];
 }
@@ -744,7 +746,6 @@ async function viewJoin(cid) {
   return [
     topBar([classCrumb(cls), ['UT 참여자']]),
     head(null, '평가할 팀을 선택해주세요.'),
-    h('div', { style: 'margin-bottom:20px' }, h('a', { class: 'btn', href: chash(cid, '/sample') }, '작성 예시 보기')),
     teams.length
       ? h('div', { class: 'stack' }, teams.map((t) => h('a', { class: 'btn choice', href: chash(cid, `/join/${t.teamNo}`) }, teamLabel(t))))
       : h('div', { class: 'stack' },
