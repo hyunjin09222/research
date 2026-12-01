@@ -410,7 +410,20 @@ async function viewHostNew(cid) {
   return [
     topBar([classCrumb(cls), ['UT 진행자', chash(cid, '/host')], ['앱 등록']]),
     head(null, '우리 팀 앱 등록하기', ['사용성 테스트에 사용할 우리 팀의 앱이나 서비스를 등록해 주세요.', h('br'), h('strong', { style: 'color:var(--ink);font-weight:700' }, '등록 후에는 내용을 수정할 수 없으니, 제출 전에 입력한 내용을 한 번 더 확인해 주세요.')]),
+    h('div', { style: 'margin-bottom:22px' }, h('a', { class: 'btn', href: chash(cid, '/sample') }, '작성 예시 보기')),
     teamForm(null, async (v) => { const d = await api('POST', capi(cid, '/teams'), v); show(viewRegistered(cid, cls, d.team)); }),
+  ];
+}
+
+// 작성 예시(샘플 팀) 미리보기 — 읽기 전용
+async function viewSample(cid) {
+  const { class: cls, team } = await api('GET', capi(cid, '/example'));
+  if (!team) return [topBar([classCrumb(cls), ['작성 예시']]), head(null, '작성 예시', '아직 등록된 예시가 없어요.')];
+  return [
+    topBar([classCrumb(cls), ['작성 예시']]),
+    head(null, team.appName, '이렇게 앱을 소개하고 Task를 적으면 돼요. (작성 예시)'),
+    appImage(team, capi(cid, `/teams/${team.teamNo}/image`)),
+    h('div', { class: 'wide' }, teamInfo(team)),
   ];
 }
 
@@ -731,6 +744,7 @@ async function viewJoin(cid) {
   return [
     topBar([classCrumb(cls), ['UT 참여자']]),
     head(null, '평가할 팀을 선택해주세요.'),
+    h('div', { style: 'margin-bottom:20px' }, h('a', { class: 'btn', href: chash(cid, '/sample') }, '작성 예시 보기')),
     teams.length
       ? h('div', { class: 'stack' }, teams.map((t) => h('a', { class: 'btn choice', href: chash(cid, `/join/${t.teamNo}`) }, teamLabel(t))))
       : h('div', { class: 'stack' },
@@ -799,12 +813,13 @@ async function render() {
   pendingBack = null; // 클래스 선택(루트)처럼 topBar 가 없는 화면은 '이전'을 보이지 않는다
   const P = (location.hash.replace(/^#/, '').split('?')[0]) || '/';
   // 사용자 테스트(평가) 화면만 넓은 폭으로 이미지·내용을 크게.
-  root.classList.toggle('wide', /^\/c\/\d+\/join\/\d+$/.test(P));
+  root.classList.toggle('wide', /^\/c\/\d+\/(join\/\d+|sample)$/.test(P));
   let m;
   try {
     const view =
         P === '/' ? await viewClassSelect()
       : (m = P.match(/^\/c\/(\d+)$/)) ? await viewClassHome(+m[1])
+      : (m = P.match(/^\/c\/(\d+)\/sample$/)) ? await viewSample(+m[1])
       : (m = P.match(/^\/c\/(\d+)\/join$/)) ? await viewJoin(+m[1])
       : (m = P.match(/^\/c\/(\d+)\/join\/(\d+)$/)) ? await viewEvaluate(+m[1], +m[2])
       : (m = P.match(/^\/c\/(\d+)\/host$/)) ? await viewHost(+m[1])

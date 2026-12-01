@@ -65,6 +65,7 @@ const SCHEMA_TEAMS = `CREATE TABLE teams (
   app_name TEXT NOT NULL, intro TEXT NOT NULL,
   task1 TEXT NOT NULL, task2 TEXT NOT NULL, task3 TEXT NOT NULL DEFAULT '',
   image BLOB, image_type TEXT,                 -- 앱 소개 이미지 1장(가로형). NULL 이면 없음
+  is_example INTEGER NOT NULL DEFAULT 0,        -- 1 = '작성 예시' 팀(목록·평가에서 제외, team_no 0)
   created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
   UNIQUE (class_id, team_no)
 )`;
@@ -121,6 +122,7 @@ db.exec('PRAGMA foreign_keys = ON;');
   const tc = db.prepare('PRAGMA table_info(teams)').all().map((c) => c.name);
   if (!tc.includes('image')) db.exec('ALTER TABLE teams ADD COLUMN image BLOB');
   if (!tc.includes('image_type')) db.exec('ALTER TABLE teams ADD COLUMN image_type TEXT');
+  if (!tc.includes('is_example')) db.exec('ALTER TABLE teams ADD COLUMN is_example INTEGER NOT NULL DEFAULT 0');
 }
 
 const q = {
@@ -142,15 +144,16 @@ const q = {
 
   teamListByClass: db.prepare(`SELECT t.team_no, t.app_name, COUNT(r.id) AS n FROM teams t
     LEFT JOIN responses r ON r.team_id = t.id
-    WHERE t.class_id = ? GROUP BY t.id ORDER BY t.team_no`),
+    WHERE t.class_id = ? AND t.is_example = 0 GROUP BY t.id ORDER BY t.team_no`),
   // 이미지 BLOB 은 무거우니 평소 조회에선 빼고, image_type 으로 유무만 본다.
-  teamByClassNo: db.prepare('SELECT id, class_id, team_no, app_name, intro, task1, task2, task3, image_type, created_at, updated_at FROM teams WHERE class_id = ? AND team_no = ?'),
-  teamById: db.prepare('SELECT id, class_id, team_no, app_name, intro, task1, task2, task3, image_type, created_at, updated_at FROM teams WHERE id = ?'),
+  teamByClassNo: db.prepare('SELECT id, class_id, team_no, app_name, intro, task1, task2, task3, image_type, is_example, created_at, updated_at FROM teams WHERE class_id = ? AND team_no = ?'),
+  teamById: db.prepare('SELECT id, class_id, team_no, app_name, intro, task1, task2, task3, image_type, is_example, created_at, updated_at FROM teams WHERE id = ?'),
+  exampleOfClass: db.prepare('SELECT id, class_id, team_no, app_name, intro, task1, task2, task3, image_type, is_example, created_at, updated_at FROM teams WHERE class_id = ? AND is_example = 1 ORDER BY id LIMIT 1'),
   imageOf: db.prepare('SELECT image, image_type FROM teams WHERE id = ?'),
   setImage: db.prepare('UPDATE teams SET image = ?, image_type = ? WHERE id = ?'),
-  // 팀 번호는 클래스 안에서 등록 순서대로 1, 2, 3 … (번호 매기기와 저장이 한 문장이라 동시에 등록해도 겹치지 않는다).
+  // 팀 번호는 클래스 안에서 등록 순서대로 1, 2, 3 … (예시 팀 team_no 0 은 제외해 실제 팀이 01 부터 시작).
   insertTeam: db.prepare(`INSERT INTO teams (class_id, team_no, app_name, intro, task1, task2, task3, created_at, updated_at)
-    SELECT ?, COALESCE(MAX(team_no), 0) + 1, ?, ?, ?, ?, ?, ?, ? FROM teams WHERE class_id = ?`),
+    SELECT ?, COALESCE(MAX(team_no), 0) + 1, ?, ?, ?, ?, ?, ?, ? FROM teams WHERE class_id = ? AND is_example = 0`),
   updateTeam: db.prepare('UPDATE teams SET app_name = ?, intro = ?, task1 = ?, task2 = ?, task3 = ?, updated_at = ? WHERE id = ?'),
   deleteResponses: db.prepare('DELETE FROM responses WHERE team_id = ?'),
   deleteTeam: db.prepare('DELETE FROM teams WHERE id = ?'),
@@ -457,6 +460,15 @@ async function handleClasses(req, res, url) {
     if (method === 'GET') return sendJson(res, 200, { class: classInfo });
     throw fail(405, '지원하지 않는 요청이에요.');
   }
+
+  // /api/classes/:cid/example — 작성 예시 팀(없으면 null)
+  if (parts[3] === 'example' && parts.length === 4) {
+    if (method === 'GET') {
+      const ex = q.exampleOfClass.get(cls.id);
+      return sendJson(res, 200, { class: classInfo, team: ex ? publicTeam(ex) : null });
+    }
+    throw fail(405, '지원하지 않는 요청이에요.');
+  }
   if (parts[3] !== 'teams') throw fail(404, '없는 주소예요.');
 
   // /api/classes/:cid/teams — 팀 목록 / 등록
@@ -484,6 +496,8 @@ async function handleClasses(req, res, url) {
   const sub = parts[5]; // undefined | 'responses' | 'image'
   if (sub && sub !== 'responses' && sub !== 'image') throw fail(404, '없는 주소예요.');
   if (parts.length > (sub ? 6 : 5)) throw fail(404, '없는 주소예요.');
+  // 예시 팀은 일반 팀처럼 조회·평가하지 못한다(이미지만 허용). 미리보기는 /example 로.
+  if (team.is_example && sub !== 'image') throw fail(404, '등록되지 않은 팀이에요.');
 
   // 앱 소개 이미지(가로형 1장) — 누구나 볼 수 있다.
   if (sub === 'image' && method === 'GET') {
