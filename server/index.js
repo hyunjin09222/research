@@ -147,8 +147,8 @@ const q = {
   classSoftDelete: db.prepare('UPDATE classes SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL'),
   updateQuestions: db.prepare('UPDATE classes SET questions = ? WHERE id = ?'),
   classesAdmin: db.prepare(`SELECT c.id, c.name,
-      (SELECT COUNT(*) FROM teams t WHERE t.class_id = c.id) AS teamCount,
-      (SELECT COUNT(*) FROM responses r JOIN teams t ON t.id = r.team_id WHERE t.class_id = c.id) AS responseCount
+      (SELECT COUNT(*) FROM teams t WHERE t.class_id = c.id AND t.is_example = 0) AS teamCount,
+      (SELECT COUNT(*) FROM responses r JOIN teams t ON t.id = r.team_id WHERE t.class_id = c.id AND t.is_example = 0) AS responseCount
     FROM classes c WHERE c.deleted_at IS NULL ORDER BY c.id`),
   unassigned: db.prepare(`SELECT t.id, t.app_name,
       (SELECT COUNT(*) FROM responses r WHERE r.team_id = t.id) AS n
