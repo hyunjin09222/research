@@ -52,6 +52,20 @@ const DEFAULT_QUESTIONS = [
   { tag: '창의력', text: '이 기획&디자인에 대한 창의성 및 독창성 , 그리고 활용성에 대해 개인적인 생각을 자유롭게 적어주세요.' },
 ];
 
+// 클래스를 새로 만들면 자동으로 들어가는 '작성 예시' 팀(SODO). 이미지는 server/seed/sodo.jpg 에서 읽는다.
+// (클래스를 삭제했다가 다시 만들어도 예시와 이미지가 항상 들어가도록, 생성 시·시작 시 자동으로 채운다)
+const SAMPLE_IMAGE = (() => {
+  try { return fs.readFileSync(path.join(__dirname, 'seed', 'sodo.jpg')); } catch { return null; }
+})();
+const SAMPLE_TEAM = {
+  appName: '소통도우미 SODO',
+  intro: '감정을 인지하는 다양한 AI 기술을 기반으로 상대방과의 대화에 도움을 받을 수 있는 앱이에요. 대화 분석부터 이벤트 알림까지, 고민을 줄이고 편안하게 소통하도록 도와줘요.',
+  task1: '최근 대화 상대의 ‘오늘의 감정’을 확인하고 추천 대화법을 살펴보세요.',
+  task2: '대화 내용을 분석해 감정 리포트를 받아보세요.',
+  task3: '다가오는 약속·이벤트 알림을 설정해 보세요.',
+  imageType: 'image/jpeg',
+};
+
 // ── 데이터베이스 ──────────────────────────────────────────────────────────
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const db = new DatabaseSync(path.join(DATA_DIR, 'ut.db'));
@@ -154,6 +168,8 @@ const q = {
   // 팀 번호는 클래스 안에서 등록 순서대로 1, 2, 3 … (예시 팀 team_no 0 은 제외해 실제 팀이 01 부터 시작).
   insertTeam: db.prepare(`INSERT INTO teams (class_id, team_no, app_name, intro, task1, task2, task3, created_at, updated_at)
     SELECT ?, COALESCE(MAX(team_no), 0) + 1, ?, ?, ?, ?, ?, ?, ? FROM teams WHERE class_id = ? AND is_example = 0`),
+  insertExample: db.prepare(`INSERT INTO teams (class_id, team_no, app_name, intro, task1, task2, task3, image, image_type, is_example, created_at, updated_at)
+    VALUES (?, 0, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`),
   updateTeam: db.prepare('UPDATE teams SET app_name = ?, intro = ?, task1 = ?, task2 = ?, task3 = ?, updated_at = ? WHERE id = ?'),
   deleteResponses: db.prepare('DELETE FROM responses WHERE team_id = ?'),
   deleteTeam: db.prepare('DELETE FROM teams WHERE id = ?'),
@@ -163,6 +179,17 @@ const q = {
   insertResponse: db.prepare(`INSERT INTO responses (team_id, seq, a1, a2, a3, a4, submission_id, created_at)
     SELECT ?1, COALESCE(MAX(seq), 0) + 1, ?2, ?3, ?4, ?5, ?6, ?7 FROM responses WHERE team_id = ?1`),
 };
+
+// 클래스에 '작성 예시'(SODO) 팀이 없으면 이미지까지 넣어 준다(이미 있으면 건너뜀).
+function seedExampleTeam(classId) {
+  if (q.exampleOfClass.get(classId)) return;
+  const now = new Date().toISOString();
+  const s = SAMPLE_TEAM;
+  const img = SAMPLE_IMAGE;
+  q.insertExample.run(classId, s.appName, s.intro, s.task1, s.task2, s.task3, img, img ? s.imageType : null, now, now);
+}
+// 시작할 때, 예시가 빠진 활성 클래스에 한 번 채워 넣는다(이 기능 전에 만든 클래스 대비).
+for (const c of q.classesActive.all()) seedExampleTeam(c.id);
 
 // ── 도우미 ────────────────────────────────────────────────────────────────
 const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -382,6 +409,7 @@ async function handleAdmin(req, res, url) {
     if (!name) throw fail(400, '클래스 이름을 입력해주세요.');
     if (q.classDupe.get(name)) throw fail(409, '같은 이름의 클래스가 이미 있어요.');
     const { lastInsertRowid } = q.classInsert.run(name, new Date().toISOString(), JSON.stringify(DEFAULT_QUESTIONS));
+    seedExampleTeam(Number(lastInsertRowid));   // 새 클래스에 '작성 예시'(SODO, 이미지 포함) 자동 추가
     return sendJson(res, 201, { class: publicClass(q.classGet.get(Number(lastInsertRowid))) });
   }
   // 클래스 삭제(소프트 삭제: 목록·입장에서 빠지고, 팀·답변 데이터는 보존)
