@@ -316,8 +316,8 @@ async function viewClassSelect() {
     classes.length
       ? h('div', { class: 'stack' }, classes.map((c) => h('a', { class: 'btn choice', href: chash(c.id) }, c.name)))
       : h('p', { class: 'sub' }, '아직 등록된 클래스가 없어요. 관리자가 클래스를 추가하면 여기에 표시돼요.'),
-    h('p', { class: 'pagefoot' }, '정수영 교수 수업의 사용성 테스트 진행을 ',
-      h('br', { class: 'mob-br' }), '위해 만든 사이트입니다.',
+    h('p', { class: 'pagefoot' }, '정수영 교수 수업의 사용성 테스트를 ',
+      h('br', { class: 'mob-br' }), '위해 제작된 사이트입니다.',
       h('span', { class: 'sep' }, '|'), h('span', { class: 'brandmark' }, 'tree.')),
   ];
 }
