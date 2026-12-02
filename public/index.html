@@ -84,6 +84,8 @@
     .pagefoot { margin-top: 56px; text-align: center; color: var(--sub); font-size: 14px; }
     .pagefoot .sep { margin: 0 10px; color: #D1D5DB; }
     .pagefoot .brandmark { color: #4B5563; font-weight: 700; letter-spacing: -0.03em; }
+    .pagefoot .mob-br { display: none; }  /* 모바일에서만 '테스트를' 뒤에서 줄바꿈 */
+    @media (max-width: 600px) { .pagefoot .mob-br { display: inline; } }
     .btn.small { width: auto; min-height: 40px; padding: 0 16px; font-size: 14px; }
     .evalform .actions { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
     .evalform .actions .btn { width: auto; min-height: 46px; padding: 0 26px; }
@@ -314,7 +316,8 @@ async function viewClassSelect() {
     classes.length
       ? h('div', { class: 'stack' }, classes.map((c) => h('a', { class: 'btn choice', href: chash(c.id) }, c.name)))
       : h('p', { class: 'sub' }, '아직 등록된 클래스가 없어요. 관리자가 클래스를 추가하면 여기에 표시돼요.'),
-    h('p', { class: 'pagefoot' }, '정수영 교수 수업의 사용성 테스트를 위해 제작된 페이지입니다.',
+    h('p', { class: 'pagefoot' }, '정수영 교수 수업의 사용성 테스트를 ',
+      h('br', { class: 'mob-br' }), '위해 제작된 페이지입니다.',
       h('span', { class: 'sep' }, '|'), h('span', { class: 'brandmark' }, 'tree.')),
   ];
 }
