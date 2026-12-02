@@ -78,6 +78,7 @@
     }
     textarea { min-height: 132px; resize: vertical; display: block; }
     textarea.short { min-height: 84px; }
+    input::placeholder, textarea::placeholder { color: #B6BCC6; }  /* 힌트 텍스트: 연한 회색 */
     input:disabled { background: var(--soft); color: var(--sub); }
     .actions { margin-top: 32px; }
     .samplerow { display: flex; justify-content: flex-end; margin-bottom: 16px; }
@@ -771,7 +772,7 @@ async function viewEvaluate(cid, no) {
   const draftKey = `ut-draft-${cid}-${no}`;
   const draft = store.get(draftKey) || { id: newId(), answers: [] };
   const areas = questions.map((q, i) => h('textarea', {
-    id: `q${i}`, maxlength: 3000, required: true, value: draft.answers[i] || '', placeholder: '의견을 적어주세요',
+    id: `q${i}`, maxlength: 3000, required: true, value: draft.answers[i] || '', placeholder: '의견이 없으면 ‘없음’이라고 작성해 주세요.',
     oninput: () => { draft.answers = areas.map((a) => a.value); store.set(draftKey, draft); },
   }));
   const s = submitter('평가 제출하기', '제출하는 중…', async () => {
