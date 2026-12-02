@@ -772,7 +772,7 @@ async function viewEvaluate(cid, no) {
   const draftKey = `ut-draft-${cid}-${no}`;
   const draft = store.get(draftKey) || { id: newId(), answers: [] };
   const areas = questions.map((q, i) => h('textarea', {
-    id: `q${i}`, maxlength: 3000, required: true, value: draft.answers[i] || '', placeholder: '의견을 적어주세요. 없다면 ‘없음’이라고 작성해주세요',
+    id: `q${i}`, maxlength: 3000, required: true, value: draft.answers[i] || '', placeholder: '의견을 작성해 주세요. 의견이 없으면 ‘없음’이라고 적어 주세요.',
     oninput: () => { draft.answers = areas.map((a) => a.value); store.set(draftKey, draft); },
   }));
   const s = submitter('평가 제출하기', '제출하는 중…', async () => {
