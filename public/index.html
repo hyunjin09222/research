@@ -437,6 +437,8 @@ async function viewSample(cid) {
     head(null, team.appName, '이렇게 앱을 소개하고 Task를 적으면 돼요. (작성 예시)'),
     appImage(team, capi(cid, `/teams/${team.teamNo}/image`)),
     h('div', { class: 'wide' }, teamInfo(team)),
+    h('div', { class: 'samplerow', style: 'margin-top:28px' },
+      h('a', { class: 'btn small primary', href: chash(cid, '/host/new') }, '우리 팀 등록하기')),
   ];
 }
 
