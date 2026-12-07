@@ -236,8 +236,8 @@ function topBar(crumbs = [], ...extra) {
         href && i < path.length - 1 ? h('a', { href }, label) : label)))),
   ];
 }
-const head = (eyebrow, title, desc) => h('header', { class: 'head' },
-  eyebrow && h('div', { class: 'eyebrow' }, eyebrow), h('h1', {}, title), desc && h('p', { class: 'sub' }, desc));
+const head = (eyebrow, title, desc, ...extra) => h('header', { class: 'head' },
+  eyebrow && h('div', { class: 'eyebrow' }, eyebrow), h('h1', {}, title), desc && h('p', { class: 'sub' }, desc), ...extra);
 
 // 앱 소개 + Task — 배경 박스 없이 텍스트로만 보여준다.
 function teamInfo(team) {
@@ -437,9 +437,10 @@ async function viewSample(cid) {
   if (!team) return [topBar([classCrumb(cls), ['작성 예시']]), head(null, '작성 예시', '아직 등록된 예시가 없어요.')];
   return [
     topBar([classCrumb(cls), ['작성 예시']]),
-    head(null, team.appName, '이렇게 앱을 소개하고 Task를 적으면 돼요. (작성 예시)'),
+    // 설명 문구 바로 아래에 이미지 규격 안내를 붙인다.
+    head(null, team.appName, '앱을 간단히 소개하고, 사용자가 앱에서 수행할 과제(Task)를 작성해 주세요.',
+      h('p', { class: 'sub', style: 'margin-top:12px' }, '앱 소개 이미지 규격', h('br'), ...imgSpec())),
     appImage(team, capi(cid, `/teams/${team.teamNo}/image`)),
-    h('p', { class: 'sub', style: 'margin:-12px 0 24px' }, '앱 소개 이미지 규격', h('br'), ...imgSpec()),
     h('div', { class: 'wide' }, teamInfo(team)),
     h('div', { class: 'samplerow', style: 'margin-top:28px' },
       h('a', { class: 'btn small primary', href: chash(cid, '/host/new') }, '우리 팀 등록하기')),
