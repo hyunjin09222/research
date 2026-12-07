@@ -399,7 +399,7 @@ function teamForm(team, onSave, existingImageUrl) {
     field('intro', '앱 소개', '어떤 앱인지 2~3문장으로 소개해주세요.'),
     h('div', { class: 'field' },
       h('label', { for: 'appImage' }, '앱 소개 이미지', h('span', { class: 'opt' }, '선택'),
-        h('span', { class: 'hint' }, '앱 화면과 주요 기능을 가로형 이미지 한 장으로 소개해 주세요.', h('br'), '1,920 × 1,080px · PNG 또는 JPG · 최대 1장 (PPT 와이드스크린 비율)')),
+        h('span', { class: 'hint' }, '앱 화면과 주요 기능을 가로형 이미지 한 장으로 소개해 주세요.', h('br'), ...imgSpec())),
       previewWrap, fileInput, pickBtn, imsg),
     field('task1', 'Task 1', '참여자가 앱에서 해볼 일을 적어주세요.'),
     field('task2', 'Task 2'),
@@ -428,6 +428,9 @@ async function viewHostNew(cid) {
   ];
 }
 
+// 앱 소개 이미지 규격 안내(등록 폼 힌트 + 작성 예시 화면에서 같이 쓴다)
+const imgSpec = () => ['1,920 × 1,080px · PNG 또는 JPG · 최대 1장 (PPT 와이드스크린 비율)', h('br'), '글자 크기는 최소 32px 이상으로 해주세요.'];
+
 // 작성 예시(샘플 팀) 미리보기 — 읽기 전용
 async function viewSample(cid) {
   const { class: cls, team } = await api('GET', capi(cid, '/example'));
@@ -436,6 +439,7 @@ async function viewSample(cid) {
     topBar([classCrumb(cls), ['작성 예시']]),
     head(null, team.appName, '이렇게 앱을 소개하고 Task를 적으면 돼요. (작성 예시)'),
     appImage(team, capi(cid, `/teams/${team.teamNo}/image`)),
+    h('p', { class: 'sub', style: 'margin:-12px 0 24px' }, '앱 소개 이미지 규격', h('br'), ...imgSpec()),
     h('div', { class: 'wide' }, teamInfo(team)),
     h('div', { class: 'samplerow', style: 'margin-top:28px' },
       h('a', { class: 'btn small primary', href: chash(cid, '/host/new') }, '우리 팀 등록하기')),
