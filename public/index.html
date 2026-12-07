@@ -438,8 +438,10 @@ async function viewSample(cid) {
   return [
     topBar([classCrumb(cls), ['작성 예시']]),
     // 설명 문구 바로 아래에 이미지 규격 안내를 붙인다.
-    head(null, team.appName, '앱을 간단히 소개하고, 사용자가 앱에서 수행할 과제(Task)를 작성해 주세요.',
-      h('p', { class: 'sub', style: 'margin-top:12px' }, '앱 소개 이미지 규격', h('br'), ...imgSpec())),
+    // 제목은 앱 이름 대신 '작성 예시'로, 안내 문구는 기본 회색보다 진하게 보여준다.
+    head(null, '작성 예시', null,
+      h('p', { class: 'sub', style: 'margin-top:10px;color:#374151' }, '앱을 간단히 소개하고, 사용자가 앱에서 수행할 과제(Task)를 작성해 주세요.'),
+      h('p', { class: 'sub', style: 'margin-top:12px;color:#374151' }, '앱 소개 이미지 규격', h('br'), ...imgSpec())),
     appImage(team, capi(cid, `/teams/${team.teamNo}/image`)),
     h('div', { class: 'wide' }, teamInfo(team)),
     h('div', { class: 'samplerow', style: 'margin-top:28px' },
