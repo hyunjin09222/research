@@ -43,11 +43,11 @@
     .home-top { margin-bottom: 28px; }
     .trail { min-height: 32px; display: flex; align-items: center; font-size: 14px; color: var(--sub); }
     /* 상단(로고) + 현재 위치 막대는 스크롤해도 화면 위에 고정한다. 배경은 화면 좌우 끝까지 채운다. */
+    /* (그림자는 페이지 폭을 늘리지 않으므로 모바일에서 가로 스크롤·축소가 생기지 않는다) */
     .stickybar { position: sticky; top: 0; z-index: 20; margin-bottom: 28px; padding-bottom: 6px; background: var(--bg);
       box-shadow: 0 0 0 100vmax var(--bg); clip-path: inset(0 -100vmax -1px); }
     .stickybar.home-top { margin-bottom: 28px; padding-bottom: 0; }
-    .stickybar::after { content: ""; position: absolute; left: -100vmax; right: -100vmax; bottom: -1px; height: 1px; background: var(--line); opacity: 0; transition: opacity .15s; }
-    html.scrolled .stickybar::after { opacity: 1; }  /* 스크롤하면 아래에 얇은 구분선 */
+    html.scrolled .stickybar { box-shadow: 0 0 0 100vmax var(--bg), 0 1px 0 100vmax var(--line); }  /* 스크롤하면 아래에 얇은 구분선 */
     html { scroll-padding-top: 100px; }  /* 입력칸으로 이동할 때 고정 막대에 가리지 않게 */
     /* '이전'은 페이지 맨 끝에 텍스트 링크로만 (버튼 테두리 없이) 왼쪽 정렬 */
     .backrow { margin-top: 24px; display: flex; align-items: center; justify-content: space-between; }
