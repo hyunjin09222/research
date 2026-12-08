@@ -541,7 +541,7 @@ async function viewHostTeam(cid, no) {
       pdfButton('이 팀 평가 PDF 다운로드', async () => {
         const d = await api('GET', url);
         return { title: `${teamLabel(d.team)} 평가 결과`, questions: d.class.questions,
-          teams: [{ ...d.team, count: d.count, responses: d.responses }] };
+          teams: [{ ...d.team, imageUrl: reportImage(d.team, cid, no), count: d.count, responses: d.responses }] };
       })),
   ];
 }
@@ -587,6 +587,7 @@ const REPORT_CSS = `
   .team { margin-bottom: 28px; page-break-before: always; }
   .team:first-of-type { page-break-before: avoid; }
   .team > h2 { font-size: 18px; border-bottom: 2px solid #111; padding-bottom: 6px; margin: 0 0 10px; }
+  .appimg { display: block; width: 100%; border-radius: 8px; border: 1px solid #eee; margin: 0 0 12px; page-break-inside: avoid; }
   .intro { white-space: pre-wrap; margin: 0 0 8px; }
   .tasks { font-size: 13px; color: #333; margin: 0 0 14px; padding-left: 18px; }
   .rcount { font-weight: 700; margin: 0 0 12px; }
@@ -603,6 +604,7 @@ const REPORT_CSS = `
 function reportNodes(teams, questions) {
   return teams.map((t) => h('section', { class: 'team' },
     h('h2', {}, teamLabel(t)),
+    t.imageUrl && h('img', { class: 'appimg', src: t.imageUrl, alt: `${t.appName} 앱 소개 이미지` }),
     t.intro && h('p', { class: 'intro' }, t.intro),
     t.tasks.length && h('ol', { class: 'tasks' }, t.tasks.map((task) => h('li', {}, task))),
     h('p', { class: 'rcount' }, `응답 ${t.count}명`),
@@ -613,6 +615,8 @@ function reportNodes(teams, questions) {
             h('p', { class: 'tag' }, `[${qn.tag}]`), h('p', { class: 'q' }, qn.text), h('p', { class: 'a' }, r.answers[i])))))
       : h('p', { class: 'empty' }, '아직 제출된 답변이 없어요.')));
 }
+// PDF 창은 빈 새 창(about:blank)이라 이미지 주소는 절대 경로로 넘긴다.
+const reportImage = (team, cid, no) => team.hasImage ? location.origin + capi(cid, `/teams/${no}/image`) : null;
 function openReport(title, teams, questions) {
   const w = window.open('', '_blank');
   if (!w) { alert('새 창이 차단됐어요. 브라우저에서 팝업을 허용한 뒤 다시 시도해주세요.'); return; }
@@ -747,7 +751,7 @@ function viewAdminTeam(cid, no) {
       resultsBlock(url, data),
       h('div', { class: 'section' },
         pdfButton('이 팀 평가 PDF 다운로드', async () => ({ title: `${teamLabel(data.team)} 평가 결과`, questions: data.class.questions,
-          teams: [{ ...data.team, count: data.count, responses: data.responses }] }))),
+          teams: [{ ...data.team, imageUrl: reportImage(data.team, cid, no), count: data.count, responses: data.responses }] }))),
       h('section', { class: 'section stack' },
         h('h2', {}, '앱 정보'),
         appImage(data.team, capi(cid, `/teams/${no}/image`)),
